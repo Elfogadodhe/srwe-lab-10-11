@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""DTP-keretek figyelése: ha a port 'dynamic' módban van, trunkolható.
+r"""DTP-keretek figyelése: ha a port 'dynamic' módban van, trunkolható.
 
-Futtatás: sudo python vlan_hop_recon.py eth0
+Futtatás (Linux/macOS): sudo python attacker/vlan_hop_recon.py eth0
+Futtatás (Windows): emelt PowerShellben
+  & .\.venv\Scripts\python.exe attacker\vlan_hop_recon.py "Ethernet"
+
+Az interfész opcionális: megadás nélkül az első nem-loopback interfészt használja.
 """
 import sys
 from scapy.all import sniff, Ether, SNAP, Dot1Q
+
+from _common import pick_iface, sniff_forever, ensure_utf8_stdout, ensure_privileges
 
 def show(pkt):
     # DTP: 802.2 LLC/SNAP, Cisco OUI, PID 0x2004 (dst 01:00:0c:cc:cc:cc)
@@ -16,10 +22,12 @@ def show(pkt):
         print(pkt.summary())
 
 def main():
-    iface = sys.argv[1] if len(sys.argv) > 1 else "eth0"
-    print(f"[*] DTP- és 802.1Q-megfigyelés a(z) {iface}-n...")
-    sniff(iface=iface, prn=show, store=0,
-          filter="ether dst 01:00:0c:cc:cc:cc or ether proto 0x8100")
+    ensure_utf8_stdout()
+    ensure_privileges()
+    iface = pick_iface(sys.argv[1] if len(sys.argv) > 1 else None)
+    print(f"[*] DTP- és 802.1Q-megfigyelés a(z) {iface}-n, Ctrl+C a leállításhoz...")
+    sniff_forever(iface=iface, prn=show,
+                  filter="ether dst 01:00:0c:cc:cc:cc or ether proto 0x8100")
 
 if __name__ == "__main__":
     main()

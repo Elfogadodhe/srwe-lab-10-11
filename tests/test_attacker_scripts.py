@@ -32,6 +32,8 @@ def test_scripts_parse(root):
 
 def test_scripts_have_shebang_and_main_guard(root):
     for path in _scripts(root):
+        if path.name == "_common.py":  # segédmodul, nem önálló támadószkript
+            continue
         source = path.read_text(encoding="utf-8")
         assert source.startswith("#!"), path.name
         assert '__name__ == "__main__"' in source, path.name

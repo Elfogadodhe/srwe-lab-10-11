@@ -1,0 +1,11 @@
+# Szöveges fájlok: UTF-8, LF sorvég (Win/Lin/Mac egységesen).
+# A charsetet az .editorconfig és a tests/test_encoding.py ellenőrzi.
+* text=auto eol=lf
+
+# Bináris melléktermékek, amiket git ne próbáljon szövegként kezelni.
+*.pcap binary
+*.pcapng binary
+*.png binary
+*.jpg binary
+*.pdf binary
+.DS_Store binary

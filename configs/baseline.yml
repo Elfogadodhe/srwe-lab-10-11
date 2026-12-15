@@ -1,11 +1,16 @@
 S1:
   global:
     - hostname S1
+    - vlan 1
+    - exit
     - vlan 10
     - exit
     - vlan 20
     - exit
     - vlan 99
+    - exit
+    - vlan 999
+    - name NATIVE_BLACKHOLE
     - exit
     - interface vlan 99
     - ip address 10.0.99.1 255.0.0.0
@@ -13,6 +18,8 @@ S1:
     - exit
     - ip default-gateway 10.0.99.254
     - ip domain-name lab.local
+    # A 11. fázishoz kell, hogy legyen valódi LLDPDU a user-portokon.
+    - lldp run
     - crypto key generate rsa modulus 1024
     - enable secret cisco123
     - username admin privilege 15 secret cisco123
@@ -26,6 +33,10 @@ S1:
     # NINCS: port-security, snooping, DAI, guard-ok, IPSG, LLDP-tiltás,
     #        no cdp run, no ip redirects — ezek hiánya a sebezhetőség
   interfaces:
+    GigabitEthernet0/1:
+      - switchport mode trunk
+      # A natív VLAN (1) engedélyezve van: a 9. fázis dupla címkézése ezen megy át.
+      - switchport trunk allowed vlan 1,10,20,99
     FastEthernet0/1:
       - switchport mode access
       - switchport access vlan 10
@@ -39,16 +50,21 @@ S1:
       - spanning-tree portfast
     FastEthernet0/24:
       - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
+      - switchport trunk allowed vlan 1,10,20,99
 
 S2:
   global:
     - hostname S2
+    - vlan 1
+    - exit
     - vlan 10
     - exit
     - vlan 20
     - exit
     - vlan 99
+    - exit
+    - vlan 999
+    - name NATIVE_BLACKHOLE
     - exit
     - interface vlan 99
     - ip address 10.0.99.2 255.0.0.0
@@ -56,6 +72,8 @@ S2:
     - exit
     - ip default-gateway 10.0.99.254
     - ip domain-name lab.local
+    # A 11. fázishoz kell, hogy legyen valódi LLDPDU a user-portokon.
+    - lldp run
     - crypto key generate rsa modulus 1024
     - enable secret cisco123
     - username admin privilege 15 secret cisco123
@@ -71,7 +89,7 @@ S2:
       - switchport access vlan 20
     FastEthernet0/24:
       - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
+      - switchport trunk allowed vlan 1,10,20,99
 
 R1:
   global:

@@ -128,7 +128,7 @@ CHECKS = [
         "id": "s1-dai-trust",
         "device": "S1",
         "cmd": "show ip arp inspection",
-        "expect": [(r"Fa0/24\s+Trust", True)],
+        "expect": [(r"Fa0/24\s+Trust", True), (r"Gi0/1\s+Trust", True)],
         "attack": "5. ARP poisoning",
     },
     {
@@ -306,7 +306,18 @@ def run_check(conn, check):
     return (not failed), (" | ".join(failed) if failed else "OK"), output
 
 
+def _ensure_utf8_stdout():
+    """Magyar kiírások Windows konzolon is UTF-8-asak legyenek."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure:
+        try:
+            reconfigure(encoding="utf-8")
+        except (ValueError, OSError):
+            pass
+
+
 def main():
+    _ensure_utf8_stdout()
     ap = argparse.ArgumentParser(description="SRWE labor védelem-ellenőrző")
     ap.add_argument("inventory", help="inventory.yml útvonala")
     ap.add_argument("--verbose", "-v", action="store_true", help="nyers kimenetek")
@@ -362,6 +373,10 @@ def main():
     ok_cnt = len([r for r in results if r["passed"] is True])
     fail_cnt = len([r for r in results if r["passed"] is False])
     skip_cnt = len([r for r in results if r["passed"] is None])
+    if total == 0:
+        print(" Eredmény: egyik eszköz sem érhető el — az ellenőrzés NEM érvényes.")
+        print("=" * 78)
+        sys.exit(1)
     print("-" * 78)
     print(
         f" Átment ellenőrzések: {ok_cnt} / {total}"
@@ -413,7 +428,7 @@ def main():
             )
         print(f"\n[+] JSON mentve: {args.json}")
 
-    sys.exit(0 if fail_cnt == 0 else 1)
+    sys.exit(0 if (fail_cnt == 0 and total > 0) else 1)
 
 
 if __name__ == "__main__":

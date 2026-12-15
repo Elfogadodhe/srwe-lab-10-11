@@ -102,7 +102,7 @@ def push_device(inventory: dict, device_name: str, device_cfg: dict, save: bool 
     # A netmiko csak tényleges push esetén kell; a dry-run/tesztek így nem
     # függnek tőle.
     from netmiko import ConnectHandler
-    from netmiko.exceptions import NetmikoAuthenticationException, NetmikoTimeoutException
+    from netmiko.exceptions import NetmikoBaseException
     from paramiko.ssh_exception import SSHException
 
     if device_name not in inventory.get("devices", {}):
@@ -113,7 +113,7 @@ def push_device(inventory: dict, device_name: str, device_cfg: dict, save: bool 
     print(f"\n=== {device_name} ({params['host']}) ===")
     try:
         conn = ConnectHandler(**params)
-    except (NetmikoTimeoutException, NetmikoAuthenticationException, SSHException) as e:
+    except (NetmikoBaseException, SSHException, OSError) as e:
         print(f"[HIBA] {device_name}: {e}")
         return False
 
@@ -143,7 +143,18 @@ def _load_yaml(path: str):
         return yaml.safe_load(f)
 
 
+def _ensure_utf8_stdout():
+    """Magyar kiírások Windows konzolon is UTF-8-asak legyenek."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure:
+        try:
+            reconfigure(encoding="utf-8")
+        except (ValueError, OSError):
+            pass
+
+
 def main(argv=None):
+    _ensure_utf8_stdout()
     parser = argparse.ArgumentParser(
         description="YAML-ban definiált Cisco konfiguráció feltöltése (netmiko)."
     )

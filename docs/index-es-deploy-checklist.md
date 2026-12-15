@@ -27,7 +27,17 @@ git clone <repó-URL> srwe-lab-full
 cd srwe-lab-full
 ```
 
-### 1.2 A repóban lévő fájlok
+### 1.2 Platformtámogatás ( gyors áttekintés)
+
+| Platform | Admin (`push_config.py`, `verify.py`) | ATTACKER (scapy) | Megfigyelő |
+|---|---|---|---|
+| Linux | `python` + venv | `sudo .venv/bin/python attacker/... eth0 ...` | `sudo tcpdump -i eth0` |
+| macOS | `python` + venv | `sudo .venv/bin/python attacker/... en0 ...` (`brew install libpcap`) | `sudo tcpdump -i en0` vagy Wireshark |
+| Windows | `python` + `.venv\Scripts\Activate.ps1` | emelt PowerShell: `& .\.venv\Scripts\python.exe attacker\... "Ethernet" ...` (**Npcap**) | Wireshark / `tshark` |
+
+Az interfészargumentum opcionális: a szkript az első nem-loopback kártyát választja (`python -c "from scapy.all import get_if_list; print(get_if_list())"`). A 12. fázishoz Linux áldozat VM kell.
+
+### 1.2/A Fájlok
 
 Már a repóban vannak, a helyükön:
 - `inventory.yml`
@@ -68,7 +78,7 @@ ssh admin@10.0.99.1
 
 ## 2. Oktatói megoldókulcs — Reflexiós lap kulcskérdései
 
-### 2.1 (Reflexiós lap 2.2) Kitöltendő: mit láttál a tcpdumpban?
+### 2.1 (Reflexiós lap 2.2) Kitöltendő: mit láttál a csomagfigyelőben (tcpdump / Wireshark)?
 
 **Várható válasz (laborban HTTP/HTTPS forgalom esetén):**
 
@@ -107,9 +117,9 @@ ssh admin@10.0.99.1
 
 | Elv | Hálózati vonatkozás | Laborbeli példa |
 |---|---|---|
-| **Adatminimalizálás** | Csak a szükséges protokolladatok rögzítése | tcpdump filter: `port 80 or port 443`, ne minden csomag |
+| **Adatminimalizálás** | Csak a szükséges protokolladatok rögzítése | tcpdump filter / Wireshark display filter: `port 80 or port 443`, ne minden csomag |
 | **Célhoz kötöttség** | A rögzített adat csak oktatási célra használható | MITM-pozícióból nyert adat nem másolható ki USB-n |
-| **Tárolási korlátozás** | Naplók csak a szükséges ideig | tcpdump .pcap törlése a labor végén; syslog/show-kimenetek törlése legkésőbb 1 héten belül |
+| **Tárolási korlátozás** | Naplók csak a szükséges ideig | tcpdump/Wireshark .pcap törlése a labor végén; syslog/show-kimenetek törlése legkésőbb 1 héten belül |
 | **Átláthatóság** | A demonstrációt meg kell előznie tájékoztatásnak | A hallgatók előre tudták, hogy MITM-demonstráció folyik (informed consent) |
 | **Feldolgozás biztonsága** | Pszeudonimizálás, ahol lehetséges | Dokumentált MAC-címeknél csak a gyártói rész (OUI) marad, a többi maszkolva: `00:1A:2B:xx:xx:xx` |
 
@@ -121,7 +131,7 @@ ssh admin@10.0.99.1
 
 | Hiba | Ok | Megoldás |
 |---|---|---|
-| **`UnicodeDecodeError: 'charmap' codec can't decode ...`** (főleg Windows, magyar locale) | A YAML/JSON fájlok UTF-8 kódolásúak és tartalmaznak ékezetes karaktereket, de a Python `open()` locale-alapú kódolást használt | **Javítva:** a `push_config.py` és a `verify.py` explicit `encoding="utf-8"`-fel nyitja a fájlokat. Frissítsd a szkripteket; régi verziónál kerülőút: `set PYTHONUTF8=1` (Windows) / `export PYTHONUTF8=1` |
+| **`UnicodeDecodeError: 'charmap' codec can't decode ...`** (főleg Windows, magyar locale) | A YAML/JSON fájlok UTF-8 kódolásúak és tartalmaznak ékezetes karaktereket, de a Python `open()` locale-alapú kódolást használt | **Javítva:** a `push_config.py` és a `verify.py` explicit `encoding="utf-8"`-fel nyitja a fájlokat. Frissítsd a szkripteket. **Ne állítsd át a fájlt Latin-1/cp1250-re!** A repo egységesen UTF-8 (`.editorconfig`, `.gitattributes`, `tests/test_encoding.py`). Régi verzióhoz: `set PYTHONUTF8=1` (CMD) / `$env:PYTHONUTF8=1` (PowerShell) / `export PYTHONUTF8=1` |
 | **`push_config.py` nem csatlakozik SSH-n** | Baseline-ban nincs SSH kulcs generálva | Futtasd: `crypto key generate rsa modulus 1024` manuálisan |
 | **`Incompatible ssh peer (no acceptable kex algorithm)`** | Az R1 IOS-a csak SHA-1 kex-et ajánl; a paramiko ≥5.x már nem támogatja | Maradj a `requirements.txt`-ben rögzített `paramiko>=3.5,<5` verziónál. Rendszer-ssh-hoz add hozzá a `~/.ssh/config`-hoz a README „SSH kompatibilitás" szakaszában lévő blokkot |
 | **Telnet próba nem működik** | Baseline VTY még SSH-only | **Javítsd** a baseline-t a `transport input telnet ssh` sorral |
@@ -130,7 +140,7 @@ ssh admin@10.0.99.1
 | **`verify.py` hibát jelez LLDP-nél** | Platformspecifikus LLDP szintaxis | Írj át a `no lldp transmit/receive` parancsokra |
 | **STP port nem megy err-disabled-be** | BPDU Guard nincs aktiválva | Ellenőrizd: `spanning-tree bpduguard enable` a porton |
 | **Double-tagging nem működik** | Natív VLAN még mindig 1 | Pusheld a `native-vlan-hardening` szekciót (VLAN 999) |
-| **ICMP redirect nem települ route-t** | Kernel rejecteli | VC-V-n: `sysctl -w net.ipv4.conf.eth0.accept_redirects=1` |
+| **ICMP redirect nem települ route-t** | A Linux kernel alapból rejecteli | **Csak Linux PC-V-n:** `sudo sysctl -w net.ipv4.conf.all.accept_redirects=1 && sudo sysctl -w net.ipv4.conf.eth0.accept_redirects=1`. macOS/Windows áldozat helyett Linux VM |
 
 ### 3.2 Platformspecifikus szintaxisok (ellenőrizd a saját IOS-eddel)
 
@@ -153,7 +163,7 @@ ssh admin@10.0.99.1
 - [ ] Topológia bekötve (S1–S2 trunk, PC-V, PC-A, ATTACKER)
 - [ ] R1-en DHCP pool konfigurálva (VLAN 10, 172.16.10.0/24)
 - [ ] PC-A (admin) IP-cím: 10.0.99.10/8, SSH elérhető
-- [ ] ATTACKER (Kali/Debian) root jog, scapy telepítve
+- [ ] ATTACKER (Linux / macOS / Windows) rendszergazda/root jog + scapy; Windowson Npcap, macOS-en libpcap
 - [ ] **baseline.yml** feltöltve (Telnet nyitva — sebezhető kiinduló állapot)
 - [ ] `verify.py` futási teszt (legalább S1-en)
 
@@ -173,7 +183,7 @@ ssh admin@10.0.99.1
 - [ ] `clear ip arp inspection statistics` (S1)
 - [ ] `clear spanning-tree detected-protocols` (S1, S2)
 - [ ] Baseline újbóli feltöltése (vagy manuális reset)
-- [ ] **tcpdump .pcap fájlok törlése** (adatvédelem!)
+- [ ] **tcpdump / Wireshark .pcap fájlok törlése** (adatvédelem!)
 - [ ] Hallgatók reflexiós lapjainak begyűjtése
 
 ### 4.4 Adatvédelmi checklist
@@ -192,11 +202,13 @@ ssh admin@10.0.99.1
 
 ```bash
 #!/bin/bash
-# CI pipeline példány
+# CI pipeline példány (Linux/macOS shell; Windowson PowerShellben ugyanez
+# & .\.venv\Scripts\python.exe ... alakban, emelt szintű terminál nélkül a push/verify részhez)
 echo "=== SRWE Labor Automatizált Értékelés ==="
 python push_config.py inventory.yml configs/baseline.yml
 sleep 30
-# automatikus támadás-futtatás — pl. sudo python attacker/mac_flood.py eth0 10000 (scapy, külön ATTACKER gép)
+# automatikus támadás-futtatás — pl. sudo python attacker/mac_flood.py eth0 10000 (Linux/macOS)
+# Windows: & .\.venv\Scripts\python.exe attacker\mac_flood.py "Ethernet" 10000
 sleep 30
 python verify.py inventory.yml --json eredmeny.json
 cat eredmeny.json | jq '.summary'

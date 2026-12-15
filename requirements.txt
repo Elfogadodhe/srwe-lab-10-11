@@ -6,6 +6,14 @@
 # szeretnel telepiteni:
 #   - PC-A (admin):  netmiko, pyyaml
 #   - ATTACKER:      scapy
+#
+# Platformok (Windows / Linux / macOS):
+#   - Windows: scapy-hez Npcap kell, WinPcap API-kompatibilis módban
+#     (https://npcap.com/), emelt szintu PowerShell/Prompt a raw socketekhez.
+#   - macOS:   brew install libpcap; a szkripteket sudo-val kell inditani.
+#   - Linux:   root vagy CAP_NET_RAW (sudo) a raw socketekhez.
+# Az interfesznevek platformfuggok: eth0 / en0 / Ethernet — az attacker
+# szkriptek opcionális argv-ként veszik át, alapértelmezésben maguk választanak.
 
 netmiko>=4.0
 pyyaml>=6.0
