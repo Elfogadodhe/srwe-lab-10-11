@@ -394,7 +394,7 @@ srwe-lab/
 
 ## 14. `inventory.yml`
 
-A három eszköz elérési adatai. A fájl **már a repóban van** — csak **írd át** az IP-címeket és jelszavakat a saját eszközeidhez!
+A három eszköz elérési adatai. A fájl **a repóban van**.
 
 ``` yaml
 devices:
