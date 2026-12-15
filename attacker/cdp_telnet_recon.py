@@ -4,7 +4,11 @@
 Futtatás: sudo python cdp_telnet_recon.py eth0 10.0.99.1
 """
 import socket, sys
-from scapy.all import sniff, Ether
+from scapy.all import sniff, Ether, SNAP
+
+def is_cdp(pkt):
+    # CDP: 802.2 LLC/SNAP, Cisco OUI, PID 0x2000 (dst 01:00:0c:cc:cc:cc)
+    return pkt.haslayer(SNAP) and pkt[SNAP].code == 0x2000
 
 def parse_cdp(pkt):
     print(f"[+] CDP-keret: {pkt.src} -> {pkt.dst}, {len(pkt)} bájt")
@@ -25,8 +29,7 @@ def main():
     if mgmt_ip:
         telnet_probe(mgmt_ip)
     print(f"[*] CDP-figyelés a(z) {iface}-n (30 mp)...")
-    sniff(iface=iface, lfilter=lambda p: Ether in p and p[Ether].type == 0x2000,
-          prn=parse_cdp, store=0, timeout=30)
+    sniff(iface=iface, lfilter=is_cdp, prn=parse_cdp, store=0, timeout=30)
 
 if __name__ == "__main__":
     main()

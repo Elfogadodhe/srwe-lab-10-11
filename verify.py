@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """verify.py — Automatizált védelem-ellenőrző a SRWE 10–11 laborhoz.
 
-27 ellenőrzés mind a 12 támadás ellen. A szkript csak leellenőrzi, hogy minden védelmi beállítás a helyén van-e,
+28 ellenőrzés mind a 12 támadás ellen. A szkript csak leellenőrzi, hogy minden védelmi beállítás a helyén van-e,
 és felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba).
 
 Használat:
@@ -48,7 +48,6 @@ CHECKS = [
             (r"Fa0/1", True),
             (r"Fa0/3", True),
         ],
-        "points": 8,
         "attack": "1-2. MAC flooding / MAC spoofing",
     },
     {
@@ -60,7 +59,6 @@ CHECKS = [
             (r"Violation Mode\s*:\s*Shutdown", True),
             (r"Maximum MAC Addresses\s*:\s*1", True),
         ],
-        "points": 8,
         "attack": "1-2. MAC flooding / MAC spoofing",
     },
     {
@@ -71,7 +69,6 @@ CHECKS = [
             (r"Port Security\s*:\s*Enabled", True),
             (r"Sticky MAC Addresses\s*:\s*[1-9]", True),
         ],
-        "points": 5,
         "attack": "2. MAC spoofing",
     },
     {
@@ -82,7 +79,6 @@ CHECKS = [
             (r"SecurePort\s+MaxSecureAddr\s+CurrentAddr", True),
             (r"Fa0/1", True),
         ],
-        "points": 4,
         "attack": "1-2. MAC flooding / MAC spoofing",
     },
     # ---------- 3-4. DHCP starvation / spoofing -> DHCP SNOOPING ----------
@@ -94,7 +90,6 @@ CHECKS = [
             (r"Switch DHCP snooping is Enabled", True),
             (r"(?s)configured on following VLANs:\s*\n?\s*[\d,\-\s]*\b10\b", True),
         ],
-        "points": 8,
         "attack": "3-4. DHCP starvation / spoofing",
     },
     {
@@ -102,7 +97,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip dhcp snooping",
         "expect": [(r"Gi0/1\s+trust", True), (r"Fa0/24\s+trust", True)],
-        "points": 6,
         "attack": "4. DHCP spoofing",
     },
     {
@@ -110,7 +104,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip dhcp snooping",
         "expect": [(r"Fa0/3\s+\S+\s+\d+", True)],  # rate limit, nem 'unlimited'
-        "points": 6,
         "attack": "3. DHCP starvation",
     },
     {
@@ -121,7 +114,6 @@ CHECKS = [
             (r"Switch DHCP snooping is Enabled", True),
             (r"Fa0/24\s+trust", True),
         ],
-        "points": 4,
         "attack": "3-4. DHCP starvation / spoofing",
     },
     # ---------- 5. ARP poisoning -> DAI ------------------------------------
@@ -130,7 +122,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip arp inspection vlan 10",
         "expect": [(r"^\s*10\s+Yes", True)],
-        "points": 8,
         "attack": "5. ARP poisoning",
     },
     {
@@ -138,7 +129,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip arp inspection",
         "expect": [(r"Fa0/24\s+Trust", True)],
-        "points": 5,
         "attack": "5. ARP poisoning",
     },
     {
@@ -146,7 +136,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip arp inspection statistics vlan 10",
         "expect": [(r"Packets Received", True), (r"Dropped", True)],
-        "points": 4,
         "attack": "5. ARP poisoning",
     },
     # ---------- 6. STP manipuláció -> BPDU/ROOT GUARD ----------------------
@@ -155,7 +144,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show spanning-tree summary totals",
         "expect": [(r"Portfast", True), (r"BPDU Guard", True)],
-        "points": 6,
         "attack": "6. STP manipuláció",
     },
     {
@@ -165,7 +153,6 @@ CHECKS = [
         "expect": [(r"This bridge is the root", True)],
         "alt_cmd": "show spanning-tree vlan 10",
         "alt_expect": [(r"This bridge is the root", True)],
-        "points": 5,
         "attack": "6. STP manipuláció",
     },
     # ---------- 7. VLAN hopping (DTP) --------------------------------------
@@ -177,7 +164,6 @@ CHECKS = [
             (r"Operational Mode:\s*static access", True),
             (r"Negotiation of Trunking:\s*Off", True),
         ],
-        "points": 8,
         "attack": "7. VLAN hopping (DTP)",
     },
     {
@@ -185,7 +171,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show interfaces status | include Fa0/(4|5|6|7)",
         "expect": [(r"disabled", True)],
-        "points": 4,
         "attack": "7. VLAN hopping (DTP)",
     },
     # ---------- 8. CDP felderítés + Telnet -> HARDENING ---------------------
@@ -194,7 +179,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show cdp",
         "expect": [(r"CDP is not enabled", True)],
-        "points": 5,
         "attack": "8. CDP felderítés",
     },
     {
@@ -202,7 +186,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip ssh",
         "expect": [(r"version 2", True), (r"version 1", False)],
-        "points": 4,
         "attack": "8. Telnet / gyenge elérés",
     },
     {
@@ -210,7 +193,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show running-config | section line vty",
         "expect": [(r"transport input ssh", True), (r"transport input telnet", False)],
-        "points": 4,
         "attack": "8. Telnet / gyenge elérés",
     },
     {
@@ -218,7 +200,6 @@ CHECKS = [
         "device": "S2",
         "cmd": "show cdp",
         "expect": [(r"CDP is not enabled", True)],
-        "points": 3,
         "attack": "8. CDP felderítés",
     },
     {
@@ -229,7 +210,6 @@ CHECKS = [
             (r"transport input ssh", True),
             (r"transport input .*telnet", False),
         ],
-        "points": 3,
         "attack": "8. Telnet / gyenge elérés",
     },
     # ---------- 9. Double-tagging -> NATÍV VLAN HARDENING ------------------
@@ -238,7 +218,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show interfaces trunk",
         "expect": [(r"Fa0/24\s+\S+\s+\S+\s+\S+\s+999\b", True)],
-        "points": 8,
         "attack": "9. 802.1Q double-tagging",
     },
     {
@@ -246,7 +225,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show interfaces trunk",
         "expect": [(r"10,20,99", True)],
-        "points": 4,
         "attack": "9. 802.1Q double-tagging",
     },
     # ---------- 10. IP spoofing -> IP SOURCE GUARD --------------------------
@@ -258,7 +236,6 @@ CHECKS = [
             (r"Interface\s+Filter-type\s+Filter-mode", True),
             (r"Fa0/(1|3)\s+ip\s+active", True),
         ],
-        "points": 8,
         "attack": "10. IP spoofing",
     },
     {
@@ -266,7 +243,6 @@ CHECKS = [
         "device": "S1",
         "cmd": "show ip source binding",
         "expect": [(r"Fa0/1\s+dhcp\s+snooping", True)],
-        "points": 4,
         "attack": "10. IP spoofing",
     },
     # ---------- 11. LLDP felderítés -----------------------------------------
@@ -277,7 +253,6 @@ CHECKS = [
         "expect": [(r"(Tx|Rx):\s*disabled", True)],
         "alt_cmd": "show lldp",
         "alt_expect": [(r"LLDP is not enabled", True)],
-        "points": 6,
         "attack": "11. LLDP felderítés",
     },
     # ---------- 12. ICMP redirect MITM --------------------------------------
@@ -286,7 +261,6 @@ CHECKS = [
         "device": "R1",
         "cmd": "show ip interface GigabitEthernet0/1.10 | include redirects",
         "expect": [(r"ICMP redirects are never sent", True)],
-        "points": 8,
         "attack": "12. ICMP-redirect gateway MITM",
     },
     {
@@ -294,7 +268,6 @@ CHECKS = [
         "device": "R1",
         "cmd": "show ip interface GigabitEthernet0/1.20 | include redirects",
         "expect": [(r"ICMP redirects are never sent", True)],
-        "points": 4,
         "attack": "12. ICMP-redirect gateway MITM",
     },
 ]
@@ -341,7 +314,7 @@ def main():
     ap.add_argument("--only", metavar="ESZKÖZ", help="csak egy eszköz ellenőrzése")
     args = ap.parse_args()
 
-    with open(args.inventory) as f:
+    with open(args.inventory, encoding="utf-8") as f:
         inventory = yaml.safe_load(f)
 
     devices = inventory["devices"]
@@ -412,7 +385,7 @@ def main():
                 print(f"     -> [!] {c['id']}: {c['details']}")
 
     if args.json:
-        with open(args.json, "w") as f:
+        with open(args.json, "w", encoding="utf-8") as f:
             json.dump(
                 {
                     "timestamp": datetime.now().isoformat(),

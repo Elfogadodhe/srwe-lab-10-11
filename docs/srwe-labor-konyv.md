@@ -93,7 +93,7 @@ A labor néhány fájlból áll. Ezek **már a repóban vannak** (nem kell létr
 | `configs/baseline.yml` | A **sebezhető kiinduló állapot**: minden védelem KI van kapcsolva, de az eszközök elérhetők (és a Telnet szándékosan nyitva, hogy a 8. fázis bemutatható legyen). |
 | `configs/mitigations.yml` | A **12 védelem** leírása, szekciókra bontva. Szekciónként feltölthető. |
 | `push_config.py` | Ez tölti fel a YAML-ben leírt konfigurációt az eszközökre (a `netmiko` Python-csomaggal). |
-| `verify.py` | **27 ellenőrzést** futtat: megnézi, aktív-e minden védelem, és felsorolja, melyik beállítás van/nincs a helyén. Nem ad jegyet és nem pontoz. |
+| `verify.py` | **28 ellenőrzést** futtat: megnézi, aktív-e minden védelem, és felsorolja, melyik beállítás van/nincs a helyén. Nem ad jegyet és nem pontoz. |
 | `attacker/` (12 db `.py`) | A 12 támadó szkript. Mindegyiket **rendszergazdai (root) joggal** kell futtatni. |
 
 ## 4. A három szerep és a gépeik
@@ -441,6 +441,9 @@ S1:
     - exit
     - vlan 99
     - exit
+    - vlan 999
+    - name NATIVE_BLACKHOLE
+    - exit
     - interface vlan 99
     - ip address 10.0.99.1 255.0.0.0
     - no shutdown
@@ -460,6 +463,9 @@ S1:
     # NINCS: port-security, snooping, DAI, guard-ok, IPSG, LLDP-tiltás,
     #        no cdp run, no ip redirects — ezek hiánya a sebezhetőség
   interfaces:
+    GigabitEthernet0/1:
+      - switchport mode trunk
+      - switchport trunk allowed vlan 10,20,99
     FastEthernet0/1:
       - switchport mode access
       - switchport access vlan 10
@@ -483,6 +489,9 @@ S2:
     - vlan 20
     - exit
     - vlan 99
+    - exit
+    - vlan 999
+    - name NATIVE_BLACKHOLE
     - exit
     - interface vlan 99
     - ip address 10.0.99.2 255.0.0.0
@@ -730,6 +739,10 @@ native-vlan-hardening:
     post:
       - show interfaces trunk
   S2:
+    global:
+      - vlan 999
+      - name NATIVE_BLACKHOLE
+      - exit
     interfaces:
       FastEthernet0/24:
         - switchport mode trunk
@@ -813,14 +826,15 @@ Használat:
     python push_config.py inventory.yml configs/baseline.yml
     python push_config.py inventory.yml configs/mitigations.yml port-security
     python push_config.py inventory.yml configs/mitigations.yml   # minden szekció
+    python push_config.py inventory.yml configs/baseline.yml --dry-run
 
 Megjegyzés: a pusher NEM szúr be automatikus 'exit'-et a konténerparancsok
 után — a YAML-ban azok explicit módon szerepelnek.
 """
+import argparse
 import sys
+
 import yaml
-from netmiko import ConnectHandler
-from netmiko.exceptions import NetmikoAuthenticationException, NetmikoTimeoutException
 
 
 # Egy eszköz-konfigban ezek a (opcionális) kulcsok fordulhatnak elő.
@@ -842,7 +856,76 @@ def is_device_cfg(body) -> bool:
     return isinstance(body, dict) and bool(set(body.keys()) & CONFIG_KEYS)
 
 
+def build_tasks(config: dict, section_filter: str = None):
+    """A két konfig-szerkezetet egységes (szekció, eszköz, konfig) listává
+    normalizálja, majd opcionálisan szűri.
+
+    Visszatér: (tasks, flat), ahol a `flat` jelzi, hogy lapos (eszköz-szintű)
+    fájlt dolgoztunk-e fel. Szűrő nélkül nem dob hibát; a hívó (main) dönti el,
+    hogy a nulla találat hibás-e.
+    """
+    #   - lapos (baseline.yml):   eszköz → konfig            (top-level: S1/S2/R1)
+    #   - szekciós (mitigations): szekció → eszköz → konfig  (top-level: port-security, ...)
+    flat = all(is_device_cfg(body) for body in config.values())
+
+    tasks = []
+    if flat:
+        for device_name, device_cfg in config.items():
+            tasks.append((None, device_name, device_cfg))
+    else:
+        for section_name, section_cfg in config.items():
+            for device_name, device_cfg in section_cfg.items():
+                tasks.append((section_name, device_name, device_cfg))
+
+    # Szűrés: szekciós fájlnál szekciónévre, lapos fájlnál eszköznévre.
+    if section_filter:
+        tasks = [t for t in tasks
+                 if (t[0] == section_filter) or (t[0] is None and t[1] == section_filter)]
+    return tasks, flat
+
+
+def device_command_plan(device_cfg: dict):
+    """Egy eszköz-konfig parancsait adja vissza rendezett lépésekben.
+
+    Visszatér: (kind, label, commands) listával, ahol a `kind` vagy 'config',
+    vagy 'show'. A dry-run és a tesztek ebből dolgoznak, hogy ne kelljen
+    tényleges eszközhöz csatlakozni.
+    """
+    plan = []
+    for section in ("global", "dhcp_pool"):
+        cmds = list(device_cfg.get(section, []))
+        if cmds:
+            plan.append(("config", section, cmds))
+
+    for if_key, if_cmds in device_cfg.get("interfaces", {}).items():
+        enter, target = parse_interface_key(if_key)
+        plan.append(("config", f"{enter} {target}",
+                     [f"{enter} {target}"] + list(if_cmds)))
+
+    for cmd in device_cfg.get("post", []):
+        plan.append(("show", cmd, [cmd]))
+    return plan
+
+
+def render_plan(device_name: str, device_cfg: dict) -> str:
+    """A feltöltendő parancsok ember-olvasható kiírása (dry-run)."""
+    lines = [f"=== {device_name} (dry-run, nincs kapcsolat) ==="]
+    for kind, label, cmds in device_command_plan(device_cfg):
+        if kind == "config":
+            lines.append(f"[config] {label}")
+            lines.extend(f"  {c}" for c in cmds)
+        else:
+            lines.append(f"[show]   {label}")
+    return "\n".join(lines)
+
+
 def push_device(inventory: dict, device_name: str, device_cfg: dict, save: bool = True):
+    # A netmiko csak tényleges push esetén kell; a dry-run/tesztek így nem
+    # függnek tőle.
+    from netmiko import ConnectHandler
+    from netmiko.exceptions import NetmikoAuthenticationException, NetmikoTimeoutException
+    from paramiko.ssh_exception import SSHException
+
     if device_name not in inventory.get("devices", {}):
         print(f"[HIBA] A(z) '{device_name}' eszköz nincs az inventory.yml "
               f"'devices' listájában — kihagyva.")
@@ -851,29 +934,19 @@ def push_device(inventory: dict, device_name: str, device_cfg: dict, save: bool 
     print(f"\n=== {device_name} ({params['host']}) ===")
     try:
         conn = ConnectHandler(**params)
-    except (NetmikoTimeoutException, NetmikoAuthenticationException) as e:
+    except (NetmikoTimeoutException, NetmikoAuthenticationException, SSHException) as e:
         print(f"[HIBA] {device_name}: {e}")
         return False
 
     ok = True
     try:
-        # Globális / dhcp_pool parancslisták
-        for section in ("global", "dhcp_pool"):
-            cmds = device_cfg.get(section, [])
-            if cmds:
-                conn.send_config_set(list(cmds))
-                print(f"[OK] {device_name}: {section} ({len(cmds)} sor)")
-
-        # Interfész-szekciók
-        for if_key, if_cmds in device_cfg.get("interfaces", {}).items():
-            enter, target = parse_interface_key(if_key)
-            conn.send_config_set([f"{enter} {target}"] + list(if_cmds))
-            print(f"[OK] {device_name}: {enter} {target} ({len(if_cmds)} sor)")
-
-        # Ellenőrző show parancsok
-        for cmd in device_cfg.get("post", []):
-            out = conn.send_command(cmd)
-            print(f"--- {cmd} ---\n{out}\n")
+        for kind, label, cmds in device_command_plan(device_cfg):
+            if kind == "config":
+                conn.send_config_set(cmds)
+                print(f"[OK] {device_name}: {label} ({len(cmds)} sor)")
+            else:
+                out = conn.send_command(cmds[0])
+                print(f"--- {label} ---\n{out}\n")
 
         if save:
             conn.save_config()
@@ -886,45 +959,46 @@ def push_device(inventory: dict, device_name: str, device_cfg: dict, save: bool 
     return ok
 
 
-def main():
-    if len(sys.argv) < 3:
-        print(__doc__)
+def _load_yaml(path: str):
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="YAML-ban definiált Cisco konfiguráció feltöltése (netmiko)."
+    )
+    parser.add_argument("inventory", help="inventory.yml útvonala")
+    parser.add_argument("config", help="baseline.yml vagy mitigations.yml")
+    parser.add_argument("filter", nargs="?", default=None,
+                        help="szekció- (mitigations) vagy eszköznév (baseline)")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="csak kiírja a parancsokat, nem csatlakozik")
+    args = parser.parse_args(argv)
+
+    inventory = _load_yaml(args.inventory)
+    config = _load_yaml(args.config)
+
+    tasks, flat = build_tasks(config, args.filter)
+
+    if flat and args.filter:
+        print(f"[MEGJEGYZÉS] A(z) '{args.config}' lapos (eszköz-szintű) fájl; "
+              f"a(z) '{args.filter}' szűrőt eszköznévként értelmezem.")
+
+    if args.filter and not tasks:
+        print(f"[HIBA] A(z) '{args.filter}' szűrőre nincs találat a(z) "
+              f"'{args.config}' fájlban.")
         sys.exit(1)
 
-    inv_path, cfg_path = sys.argv[1], sys.argv[2]
-    section_filter = sys.argv[3] if len(sys.argv) > 3 else None
-
-    with open(inv_path) as f:
-        inventory = yaml.safe_load(f)
-    with open(cfg_path) as f:
-        config = yaml.safe_load(f)
-
-    # A két konfig-szerkezet automatikus felismerése:
-    #   - lapos (baseline.yml):   eszköz → konfig            (top-level: S1/S2/R1)
-    #   - szekciós (mitigations): szekció → eszköz → konfig  (top-level: port-security, ...)
-    flat = all(is_device_cfg(body) for body in config.values())
-
-    # Normalizálás egységes (szekció, eszköz, konfig) listává.
-    tasks = []
-    if flat:
-        if section_filter:
-            print(f"[MEGJEGYZÉS] A(z) '{cfg_path}' lapos (eszköz-szintű) fájl; "
-                  f"a(z) '{section_filter}' szűrőt eszköznévként értelmezem.")
-        for device_name, device_cfg in config.items():
-            tasks.append((None, device_name, device_cfg))
-    else:
-        for section_name, section_cfg in config.items():
-            for device_name, device_cfg in section_cfg.items():
-                tasks.append((section_name, device_name, device_cfg))
-
-    # Szűrés: szekciós fájlnál szekciónévre, lapos fájlnál eszköznévre.
-    if section_filter:
-        tasks = [t for t in tasks
-                 if (t[0] == section_filter) or (t[0] is None and t[1] == section_filter)]
-        if not tasks:
-            print(f"[HIBA] A(z) '{section_filter}' szűrőre nincs találat a(z) "
-                  f"'{cfg_path}' fájlban.")
-            sys.exit(1)
+    if args.dry_run:
+        current_section = object()
+        for section_name, device_name, device_cfg in tasks:
+            if section_name is not None and section_name != current_section:
+                print(f"\n########## SZEKCIÓ: {section_name} ##########")
+                current_section = section_name
+            print(render_plan(device_name, device_cfg))
+        print("\nKész (dry-run): semmi nem került feltöltésre.")
+        return
 
     failures = []
     current_section = object()  # szekció-fejléc csak változáskor
@@ -948,7 +1022,7 @@ if __name__ == "__main__":
 
 ## 18. `verify.py` — automatizált ellenőrzés
 
-Ez a szkript **már a repó gyökerében van** (`verify.py`) — nem kell létrehoznod. 27 ellenőrzést futtat, és megnézi, hogy minden védelmi beállítás a helyén van-e. **Nem ad jegyet és nem pontoz** — csak felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba). Futtatása (a részletek a 24. fejezetben):
+Ez a szkript **már a repó gyökerében van** (`verify.py`) — nem kell létrehoznod. 28 ellenőrzést futtat, és megnézi, hogy minden védelmi beállítás a helyén van-e. **Nem ad jegyet és nem pontoz** — csak felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba). Futtatása (a részletek a 24. fejezetben):
 
 ``` bash
 python verify.py inventory.yml              # ellenőrzés
@@ -1868,9 +1942,9 @@ python verify.py inventory.yml --json eredmeny.json  # gépi kiértékeléshez (
 python verify.py inventory.yml --only S1             # csak egy eszköz ellenőrzése
 ```
 
-**Mit csinál:** **27 ellenőrzést** futtat. Minden ellenőrzés pozitív (KELL szerepelnie) és/vagy negatív (NEM SZABAD szerepelnie) regex-mintákkal nézi meg az eszköz `show`-kimenetét. A szkript **nem ad jegyet és nem pontoz** — minden sornál kiírja, hogy **Pipa** (a védelem a helyén van) vagy **Hiba** (hiányzik/rossz a beállítás), a végén pedig összesíti: `Átment ellenőrzések: X / 27`, és felsorolja a hibás sorokat.
+**Mit csinál:** **28 ellenőrzést** futtat. Minden ellenőrzés pozitív (KELL szerepelnie) és/vagy negatív (NEM SZABAD szerepelnie) regex-mintákkal nézi meg az eszköz `show`-kimenetét. A szkript **nem ad jegyet és nem pontoz** — minden sornál kiírja, hogy **Pipa** (a védelem a helyén van) vagy **Hiba** (hiányzik/rossz a beállítás), a végén pedig összesíti: `Átment ellenőrzések: X / 28`, és felsorolja a hibás sorokat.
 
-A szkript **kilépési kódja 0, ha minden (elérhető eszközön futtatott) ellenőrzés átment**, és 1, ha legalább egy megbukott (CI-barát). Az eredményt (`Átment ellenőrzések: ___/27`) írd be a `hallgatoi-feladatlap.md` megfelelő mezőjébe.
+A szkript **kilépési kódja 0, ha minden (elérhető eszközön futtatott) ellenőrzés átment**, és 1, ha legalább egy megbukott (CI-barát). Az eredményt (`Átment ellenőrzések: ___/28`) írd be a `hallgatoi-feladatlap.md` megfelelő mezőjébe.
 
 ## 25. Reflexió (adatvédelmi lap)
 
@@ -1907,6 +1981,7 @@ sudo sysctl -w net.ipv4.conf.eth0.accept_redirects=0
 
 | Tünet | Valószínű ok / teendő |
 |------------------------|-----------------------------------------------|
+| `UnicodeDecodeError: 'charmap' codec can't decode ...` (főleg Windows, magyar locale) | Az `open()` locale-kódolást használt UTF-8 helyett. **Javítva:** a `push_config.py` és a `verify.py` explicit `encoding="utf-8"`-fel nyit. Frissítsd a szkripteket; kerülőút régi verzión: `set PYTHONUTF8=1` (Windows) / `export PYTHONUTF8=1`. |
 | netmiko timeout / auth hiba | Rossz IP vagy jelszó az `inventory.yml`-ben; az eszköz nem elérhető a VLAN 99-en; az SSH nincs felhozva (`crypto key generate rsa`) |
 | Push után „parancs nem ismert" | A YAML-blokkból hiányzik az explicit `exit` (a `push_config.py` nem szúr be automatikusat) |
 | A támadás „nem csinál semmit" | Az ATTACKER nem root (hiányzik a `sudo`); rossz interfésznév (nem `eth0`); a virtuális switch portja nem promiscuous/trunk-áteresztő |
