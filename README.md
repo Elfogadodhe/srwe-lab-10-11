@@ -13,13 +13,14 @@ A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járj
 | `docs/reflexios-lap.md` | Reflexiós és adatvédelmi lap (MITM / HTTP / HTTPS / DNS / DoH elemzés, GDPR) |
 | `docs/index-es-deploy-checklist.md` | Deployment checklist + oktatói megoldókulcs |
 | `docs/AI-instrukcio.md` | AI-instrukció (reprodukciós instrukció + bővítési roadmap) |
+| `docs/packet-tracer-kompatibilitas.md` | Packet Tracer kompatibilitási mátrix (mi játszható el PT-ben, mi igényel valós IOS-t/emulátort) |
 | `requirements.txt` | Python-függőségek (netmiko, pyyaml, scapy) — `pip install -r requirements.txt` |
 | `inventory.yml` | Eszközleltár (IP, hitelesítés) a `push_config.py`-hoz |
 | `configs/baseline.yml` | Kiinduló (sebezhető) eszközbeállítások |
 | `configs/mitigations.yml` | Védelmi beállítások fázisonként (szekciókra bontva) |
 | `push_config.py` | Beállításokat tölt az eszközökre a YAML-ekből (netmiko) |
 | `attacker/` | A 12 támadó szkript (scapy) — a Linux ATTACKER gépen fut |
-| `verify.py` | Ellenőrző szkript: 27 regex-ellenőrzés + JSON-kimenet. **Nem ad jegyet és nem pontoz** — csak megnézi, hogy minden védelem a helyén van-e (Pipa/Hiba). |
+| `verify.py` | Ellenőrző szkript: 28 regex-ellenőrzés + JSON-kimenet. **Nem ad jegyet és nem pontoz** — csak megnézi, hogy minden védelem a helyén van-e (Pipa/Hiba). |
 
 ## A 12 fázis
 
@@ -51,6 +52,31 @@ Host 10.0.99.254
   HostKeyAlgorithms +ssh-rsa
   PubkeyAcceptedAlgorithms +ssh-rsa
 ```
+
+## Fejlesztés és tesztelés
+
+A CI (GitHub Actions) minden pushnál és PR-nál lefuttatja a lintet és a teszteket.
+Helyben:
+
+```bash
+pip install -r requirements-dev.txt
+pytest                      # a YAML-ok, push_config és verify statikus tesztjei
+ruff check .                # csak szintaktikai/névfeloldási hibákra
+python push_config.py inventory.yml configs/baseline.yml --dry-run
+```
+
+## Ismert hiba: UTF-8 encoding (javítva)
+
+**Hiba:** Windows-on (magyar locale, pl. `cp1250`) a `push_config.py` és a `verify.py`
+`UnicodeDecodeError: 'charmap' codec can't decode ...` hibával leállt a YAML/JSON
+fájlok olvasásakor/írásakor. Oka: a Python `open()` alapértelmezetten a rendszer
+locale kódolását használja, nem UTF-8-at — a repó fájljai viszont UTF-8 kódolásúak és
+tartalmaznak ékezetes (magyar) karaktereket.
+
+**Megoldás:** minden fájlművelet explicit `encoding="utf-8"` paraméterrel történik
+(`push_config.py`: YAML beolvasás; `verify.py`: inventory beolvasás és JSON mentés).
+Ha régebbi verziót használsz, frissítsd a szkripteket, vagy futtasd Python-t
+`PYTHONUTF8=1` környezeti változóval.
 
 ## Biztonsági megkötés
 

@@ -10,7 +10,7 @@
 | 1 | **Összevont labor könyv** (teljes labor egy könyvben, 12 támadás + védelem) | Oktató, hallgató | `docs/srwe-labor-konyv.md` |
 | 2 | **Hallgatói feladatlap** (12 fázis kitöltendő) | Hallgató | `docs/hallgatoi-feladatlap.md` |
 | 3 | **Reflexiós és adatvédelmi lap** (MITM/HTTP/HTTPS/DNS elemzés) | Hallgató | `docs/reflexios-lap.md` |
-| 4 | **verify.py** (27 ellenőrzés, Pipa/Hiba — nem ad jegyet) | Oktató, hallgató | `verify.py` (repó gyökér) |
+| 4 | **verify.py** (28 ellenőrzés, Pipa/Hiba — nem ad jegyet) | Oktató, hallgató | `verify.py` (repó gyökér) |
 | 5 | **Baseline** (Telnet nyitva, sebezhető állapot) | Oktató | `configs/baseline.yml` |
 | 6 | **Deployment checklist + oktatói útmutató** (ez a fájl) | Oktató | **Ebben a fájlban** |
 
@@ -50,14 +50,14 @@ Már a repóban vannak, a helyükön:
 ### 1.3 Függőségek telepítése
 
 ```bash
-pip install netmiko pyyaml scapy
+pip install -r requirements.txt
 ```
 
 ### 1.4 Gyors teszt (baseline feltöltése)
 
 ```bash
 # Először csak egy eszközre (S1)
-python push_config.py inventory.yml configs/baseline.yml S1-only
+python push_config.py inventory.yml configs/baseline.yml S1
 # Ellenőrzés
 ssh admin@10.0.99.1
 # show running-config | section line vty
@@ -121,6 +121,7 @@ ssh admin@10.0.99.1
 
 | Hiba | Ok | Megoldás |
 |---|---|---|
+| **`UnicodeDecodeError: 'charmap' codec can't decode ...`** (főleg Windows, magyar locale) | A YAML/JSON fájlok UTF-8 kódolásúak és tartalmaznak ékezetes karaktereket, de a Python `open()` locale-alapú kódolást használt | **Javítva:** a `push_config.py` és a `verify.py` explicit `encoding="utf-8"`-fel nyitja a fájlokat. Frissítsd a szkripteket; régi verziónál kerülőút: `set PYTHONUTF8=1` (Windows) / `export PYTHONUTF8=1` |
 | **`push_config.py` nem csatlakozik SSH-n** | Baseline-ban nincs SSH kulcs generálva | Futtasd: `crypto key generate rsa modulus 1024` manuálisan |
 | **`Incompatible ssh peer (no acceptable kex algorithm)`** | Az R1 IOS-a csak SHA-1 kex-et ajánl; a paramiko ≥5.x már nem támogatja | Maradj a `requirements.txt`-ben rögzített `paramiko>=3.5,<5` verziónál. Rendszer-ssh-hoz add hozzá a `~/.ssh/config`-hoz a README „SSH kompatibilitás" szakaszában lévő blokkot |
 | **Telnet próba nem működik** | Baseline VTY még SSH-only | **Javítsd** a baseline-t a `transport input telnet ssh` sorral |
@@ -195,10 +196,10 @@ ssh admin@10.0.99.1
 echo "=== SRWE Labor Automatizált Értékelés ==="
 python push_config.py inventory.yml configs/baseline.yml
 sleep 30
-./run_attacks.sh          # automatikus támadás-futtatás
+# automatikus támadás-futtatás — pl. sudo python attacker/mac_flood.py eth0 10000 (scapy, külön ATTACKER gép)
 sleep 30
 python verify.py inventory.yml --json eredmeny.json
-cat eredmeny.json | jq '.score.percent'
+cat eredmeny.json | jq '.summary'
 ```
 
 ### 5.2 Ansible playbook – alternatív megközelítés
