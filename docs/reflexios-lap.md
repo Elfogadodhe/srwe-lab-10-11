@@ -13,7 +13,7 @@ Töltsd ki a labor tapasztalataid alapján — mindegyik támadás milyen **megf
 
 | # | Támadás | Szerzett pozíció | Passzív sniffing? (I/N) | Aktív forgalom-átirányítás? (I/N) |
 |---|---|---|---|---|
-| 1 | MAC flood | A switch hub-módba vált → idegen forgalom látszik | _____ | _____ |
+| 1 | MAC flood | Ismeretlen unicast keretek minden portra → PC‑V olyan keretet lát, amely nem neki szólt | _____ | _____ |
 | 2 | MAC spoof | Identitás-lopás a porton | _____ | _____ |
 | 3 | DHCP starvation | DoS — mások nem kapnak szolgáltatást | _____ | _____ |
 | 4 | Rogue DHCP | **Kliens oldali GW/DNS kontroll** — a támadó dönt a DNS-ről | _____ | _____ |

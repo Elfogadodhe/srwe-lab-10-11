@@ -50,7 +50,19 @@ _________________________________________________________________________
 | Szabad bejegyzések | ______ | ______ |
 | Teljes kapacitás | ______ | ______ |
 
+**Megfigyelés (PC‑V):** a támadás **előtt** indíts csomagfigyelőt: `sudo tcpdump -i eth0 -n ether host <GW‑MAC>` (Windowson Wireshark: `ether host <GW‑MAC>`). A szűrő a gateway MAC‑ét forrásként és célként is illeszti, így a véletlen MAC‑ekre visszaküldött ICMP‑válaszokat is mutatja. `<GW‑MAC>` = az R1 Gi0/1 MAC‑címe (`show interfaces GigabitEthernet0/1 | include Hardware`), vagy a PC‑V-n `ping 172.16.10.1` után az `arp -a` alapján. A szkript induláskor is kiírja a feloldott cél MAC‑et.
+
+| Metrika | Támadás előtt | Támadás után |
+|---|---|---|
+| PC‑V-n látott, nem neki címzett keretek száma | ______ | ______ |
+
 **Kérdés 1:** Mit tapasztalsz a CAM-tábla szabad kapacitásában a támadás után?
+
+```
+_________________________________________________________________________
+```
+
+**Kérdés 1/B:** Miért nem lenne bizonyíték, ha a támadó broadcast cél‑MAC‑et használna?
 
 ```
 _________________________________________________________________________
