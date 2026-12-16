@@ -1,6 +1,8 @@
 S1:
   global:
     - hostname S1
+    - vlan 1
+    - exit
     - vlan 10
     - exit
     - vlan 20
@@ -13,6 +15,8 @@ S1:
     - exit
     - ip default-gateway 10.0.99.254
     - ip domain-name lab.local
+    # A 11. fázishoz kell, hogy legyen valódi LLDPDU a user-portokon.
+    - lldp run
     - crypto key generate rsa modulus 1024
     - enable secret cisco123
     - username admin privilege 15 secret cisco123
@@ -39,11 +43,13 @@ S1:
       - spanning-tree portfast
     FastEthernet0/24:
       - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
+      - switchport trunk allowed vlan 1,10,20,99
 
 S2:
   global:
     - hostname S2
+    - vlan 1
+    - exit
     - vlan 10
     - exit
     - vlan 20
@@ -56,6 +62,8 @@ S2:
     - exit
     - ip default-gateway 10.0.99.254
     - ip domain-name lab.local
+    # A 11. fázishoz kell, hogy legyen valódi LLDPDU a user-portokon.
+    - lldp run
     - crypto key generate rsa modulus 1024
     - enable secret cisco123
     - username admin privilege 15 secret cisco123
@@ -71,7 +79,7 @@ S2:
       - switchport access vlan 20
     FastEthernet0/24:
       - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
+      - switchport trunk allowed vlan 1,10,20,99
 
 R1:
   global:

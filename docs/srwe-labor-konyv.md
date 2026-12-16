@@ -2,7 +2,7 @@
 
 ## A teljes labor egy könyvben: a környezet felállításától a 12 támadás végigjátszásáig
 
-*Egyetlen, lépésről lépésre követhető kézikönyv. Feltételezzük, hogy még soha nem használtál Pythont. A munkakörnyezet a* ***Visual Studio Code (VSCode)***\*\**. Minden parancs közvetlenül másolható.*
+*Egyetlen, lépésről lépésre követhető kézikönyv. Feltételezzük, hogy még soha nem használtál Pythont. A munkakörnyezet a **Visual Studio Code (VSCode)**. Minden parancs közvetlenül másolható.*
 
 > **Biztonsági megkötés — olvasd el, mielőtt bármit futtatsz!**\
 > Ez a labor **kizárólag izolált, oktatási célú hálózaton** futtatható. A támadó szkriptek **valódi** Layer 2/3 támadásokat hajtanak végre. Éles, otthoni, iskolai vagy munkahelyi hálózaton futtatni őket **tilos és jogszabályba ütközhet**. Mindig saját, elkülönített laboreszközökön (vagy emulátorban: GNS3 / EVE-NG / Cisco CML) dolgozz.
@@ -93,7 +93,7 @@ A labor néhány fájlból áll. Ezek **már a repóban vannak** (nem kell létr
 | `configs/baseline.yml` | A **sebezhető kiinduló állapot**: minden védelem KI van kapcsolva, de az eszközök elérhetők (és a Telnet szándékosan nyitva, hogy a 8. fázis bemutatható legyen). |
 | `configs/mitigations.yml` | A **12 védelem** leírása, szekciókra bontva. Szekciónként feltölthető. |
 | `push_config.py` | Ez tölti fel a YAML-ben leírt konfigurációt az eszközökre (a `netmiko` Python-csomaggal). |
-| `verify.py` | **28 ellenőrzést** futtat: megnézi, aktív-e minden védelem, és felsorolja, melyik beállítás van/nincs a helyén. Nem ad jegyet és nem pontoz. |
+| `verify.py` | **27 ellenőrzést** futtat: megnézi, aktív-e minden védelem, és felsorolja, melyik beállítás van/nincs a helyén. Nem ad jegyet és nem pontoz. |
 | `attacker/` (12 db `.py`) | A 12 támadó szkript. Mindegyiket **rendszergazdai (root) joggal** kell futtatni. |
 
 ## 4. A három szerep és a gépeik
@@ -136,7 +136,7 @@ A laborban három "szereplő" van. Ezek lehetnek külön fizikai gépek vagy kü
 
 ## 7. A Python telepítése
 
-> Ellenőrizd először, hátha már fenn van. Nyisd meg a VSCode-ban a terminált: felső menü → **Terminal → New Terminal** (vagy \`Ctrl+\`\`). Majd írd be:
+> Ellenőrizd először, hátha már fenn van. Nyisd meg a VSCode-ban a terminált: felső menü → **Terminal → New Terminal** (vagy `` Ctrl+` `` / macOS: `` Cmd+` ``). Majd írd be:
 
 ``` bash
 python --version
@@ -167,8 +167,8 @@ A legegyszerűbb a Homebrew nevű csomagkezelővel. A terminálban:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 # 2) Python telepítése:
 brew install python
-# 3) Ellenőrzés:
-python --version
+# 3) Ellenőrzés (macOS-en a python3 a biztos név; a venv aktiválása után a python is működik):
+python3 --version
 ```
 
 ### Linux (Ubuntu/Debian)
@@ -365,7 +365,7 @@ graph TD
 
 A repó ezt a szerkezetet tartalmazza (a `.venv`-et a II. részben te hozod létre, minden más **már a repóban van**):
 
-```         
+```text
 srwe-lab/
 ├── .venv/                      # a virtuális környezet (II. rész)
 ├── requirements.txt            # a csomaglista (II. rész)
@@ -435,14 +435,13 @@ legit_dhcp: 172.16.10.1
 S1:
   global:
     - hostname S1
+    - vlan 1
+    - exit
     - vlan 10
     - exit
     - vlan 20
     - exit
     - vlan 99
-    - exit
-    - vlan 999
-    - name NATIVE_BLACKHOLE
     - exit
     - interface vlan 99
     - ip address 10.0.99.1 255.0.0.0
@@ -450,6 +449,8 @@ S1:
     - exit
     - ip default-gateway 10.0.99.254
     - ip domain-name lab.local
+    # A 11. fázishoz kell, hogy legyen valódi LLDPDU a user-portokon.
+    - lldp run
     - crypto key generate rsa modulus 1024
     - enable secret cisco123
     - username admin privilege 15 secret cisco123
@@ -463,9 +464,6 @@ S1:
     # NINCS: port-security, snooping, DAI, guard-ok, IPSG, LLDP-tiltás,
     #        no cdp run, no ip redirects — ezek hiánya a sebezhetőség
   interfaces:
-    GigabitEthernet0/1:
-      - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
     FastEthernet0/1:
       - switchport mode access
       - switchport access vlan 10
@@ -479,19 +477,18 @@ S1:
       - spanning-tree portfast
     FastEthernet0/24:
       - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
+      - switchport trunk allowed vlan 1,10,20,99
 
 S2:
   global:
     - hostname S2
+    - vlan 1
+    - exit
     - vlan 10
     - exit
     - vlan 20
     - exit
     - vlan 99
-    - exit
-    - vlan 999
-    - name NATIVE_BLACKHOLE
     - exit
     - interface vlan 99
     - ip address 10.0.99.2 255.0.0.0
@@ -499,6 +496,8 @@ S2:
     - exit
     - ip default-gateway 10.0.99.254
     - ip domain-name lab.local
+    # A 11. fázishoz kell, hogy legyen valódi LLDPDU a user-portokon.
+    - lldp run
     - crypto key generate rsa modulus 1024
     - enable secret cisco123
     - username admin privilege 15 secret cisco123
@@ -514,7 +513,7 @@ S2:
       - switchport access vlan 20
     FastEthernet0/24:
       - switchport mode trunk
-      - switchport trunk allowed vlan 10,20,99
+      - switchport trunk allowed vlan 1,10,20,99
 
 R1:
   global:
@@ -617,6 +616,8 @@ dai:
       - ip arp inspection vlan 10
     interfaces:
       FastEthernet0/24:                           # trunk S2 felé — trust
+        - ip arp inspection trust
+      GigabitEthernet0/1:                         # trunk R1 felé — trust
         - ip arp inspection trust
       FastEthernet0/1:
         - ip arp inspection limit rate 15
@@ -739,10 +740,6 @@ native-vlan-hardening:
     post:
       - show interfaces trunk
   S2:
-    global:
-      - vlan 999
-      - name NATIVE_BLACKHOLE
-      - exit
     interfaces:
       FastEthernet0/24:
         - switchport mode trunk
@@ -1022,7 +1019,7 @@ if __name__ == "__main__":
 
 ## 18. `verify.py` — automatizált ellenőrzés
 
-Ez a szkript **már a repó gyökerében van** (`verify.py`) — nem kell létrehoznod. 28 ellenőrzést futtat, és megnézi, hogy minden védelmi beállítás a helyén van-e. **Nem ad jegyet és nem pontoz** — csak felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba). Futtatása (a részletek a 24. fejezetben):
+Ez a szkript **már a repó gyökerében van** (`verify.py`) — nem kell létrehoznod. 27 ellenőrzést futtat, és megnézi, hogy minden védelmi beállítás a helyén van-e. **Nem ad jegyet és nem pontoz** — csak felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba). Futtatása (a részletek a 24. fejezetben):
 
 ``` bash
 python verify.py inventory.yml              # ellenőrzés
@@ -1519,7 +1516,7 @@ hostname R1
 ip domain-name lab.local
 enable secret cisco123
 username admin privilege 15 secret cisco123
-crypto key generate rsa modulus 2048
+crypto key generate rsa modulus 1024
 interface GigabitEthernet 0/1
  no shutdown
 interface GigabitEthernet 0/1.99
@@ -1541,8 +1538,9 @@ hostname S1
 ip domain-name lab.local
 enable secret cisco123
 username admin privilege 15 secret cisco123
-crypto key generate rsa modulus 2048
+crypto key generate rsa modulus 1024
 vlan 99
+exit
 interface vlan 99
  ip address 10.0.99.1 255.0.0.0
  no shutdown
@@ -1568,8 +1566,9 @@ hostname S2
 ip domain-name lab.local
 enable secret cisco123
 username admin privilege 15 secret cisco123
-crypto key generate rsa modulus 2048
+crypto key generate rsa modulus 1024
 vlan 99
+exit
 interface vlan 99
  ip address 10.0.99.2 255.0.0.0
  no shutdown
@@ -1611,7 +1610,7 @@ ssh admin@10.0.99.1
 
 majd az eszközön:
 
-```         
+```text
 show running-config | section line vty
 ```
 
@@ -1652,7 +1651,7 @@ A kimenetben szerepelnie kell: `transport input telnet ssh`. Ezzel a labor **ké
 
 ### 1. fázis — MAC flood (CAM overflow) → Port Security
 
-**(0) Előkészület:** jegyezd fel a gateway MAC‑címét: az R1-en `show interfaces GigabitEthernet0/1 | include Hardware` (a Gi0/1.10 subinterfész ugyanazt a MAC‑et használja), vagy a PC‑V-n `ping 172.16.10.1` után `arp -a`. A támadó szkript ezt automatikusan feloldja, és induláskor kiírja; opcionális 3. argumentumként (`sudo python attacker/mac_flood.py eth0 10000 <GW‑MAC>`) felülírható.
+**(0) Előkészület:** jegyezd fel a gateway MAC‑címét: az R1-en `show interfaces GigabitEthernet0/1 | include Hardware` (a Gi0/1.10 subinterfész ugyanazt a MAC‑et használja), vagy a PC‑V-n `ping 172.16.10.1` után `arp -a` / `ip neigh`. A támadó szkript ezt automatikusan feloldja, és induláskor kiírja; opcionális 3. argumentumként (`sudo python attacker/mac_flood.py eth0 10000 <GW‑MAC>`) felülírható.
 
 **(1) Támadás** (ATTACKER):
 
@@ -1735,9 +1734,9 @@ ipconfig /release
 ipconfig /renew
 ```
 
-**(2) Megfigyelés:** a PC-V gatewaye a támadó lesz (`172.16.10.254` helyett a hamis szerver). Ellenőrzés a PC-V-n: Linuxon `ip route`, **Windowson `ipconfig`** (nézd az „Alapértelmezett átjáró / Default Gateway" sort). Wireshark-szűrő a DHCP-forgalomra: `bootp`.\
+**(2) Megfigyelés:** a PC-V a hamis DHCP-szervertől kap címet, ezért a gateway/DNS a támadó címe lesz (nem a legitim `172.16.10.1`). Ellenőrzés a PC-V-n: Linuxon `ip route`, **Windowson `ipconfig`** (nézd az „Alapértelmezett átjáró / Default Gateway" sort). Wireshark-szűrő a DHCP-forgalomra: `bootp`.\
 **(3) Védelem:** a `dhcp-snooping` már aktív a 3. fázisból (a trust-beállítás a routeri/uplink portra).\
-**(4) Újratámadás:** a PC-V már csak legitim lease-t kap, helyes gatewayjel.
+**(4) Újratámadás:** a PC-V már csak legitim lease-t kap, helyes gateway-jel (`172.16.10.1`).
 
 ------------------------------------------------------------------------
 
@@ -1751,7 +1750,7 @@ Előbb derítsd ki a PC-V IP-jét (`<PC-V-IP>`), a gateway `172.16.10.1`.
 sudo python attacker/arp_spoof.py eth0 <PC-V-IP> 172.16.10.1
 ```
 
-**(2) Megfigyelés:** a PC-V-n az `arp -a` parancs (Linuxon és Windowson is ugyanez) — a gateway MAC-címe a **támadó** MAC-címe lett → a forgalom a támadón megy át. Wireshark-szűrő: `arp` (látod a hamis ARP-válaszokat).\
+**(2) Megfigyelés:** a PC-V-n az `arp -a` (vagy Linuxon `ip neigh`) parancs — a gateway MAC-címe a **támadó** MAC-címe lett → a forgalom a támadón megy át. Wireshark-szűrő: `arp` (látod a hamis ARP-válaszokat).\
 **(3) Védelem** (PC-A):
 
 ``` bash
@@ -1785,20 +1784,20 @@ python push_config.py inventory.yml configs/mitigations.yml stp-guard
 
 ### 7. fázis — VLAN hopping (DTP) → DTP tiltása, fix access portok
 
-**(1) Támadás** (ATTACKER):
+**(1) Támadás / felderítés** (ATTACKER):
 
 ``` bash
 sudo python attacker/vlan_hop_recon.py eth0
 ```
 
-**(2) Megfigyelés:** védelem nélkül DTP-keret látszik, a port trunkká alakítható.\
+**(2) Megfigyelés:** a szkript DTP- és 802.1Q-címkézett forgalmat figyel. Sebezhető (dynamic) porton DTP-keret látható, és a port trunkká egyeztethető lenne; fix access porton DTP/802.1Q nem jelenik meg. Ellenőrzés az eszközön: `show interfaces fa0/3 switchport` (Administrative/Operational Mode, Negotiation of Trunking).\
 **(3) Védelem** (PC-A):
 
 ``` bash
 python push_config.py inventory.yml configs/mitigations.yml vlan-hop
 ```
 
-**(4) Újratámadás:** nincs DTP, a portok fix access módban vannak, a nem használt portok lezárva.
+**(4) Újratámadás / ellenőrzés:** futtasd újra a szkriptet — nincs DTP/802.1Q a user-porton; a portok fix access módban vannak, a nem használt portok le vannak tiltva.
 
 ------------------------------------------------------------------------
 
@@ -1849,7 +1848,7 @@ python push_config.py inventory.yml configs/mitigations.yml native-vlan-hardenin
 
 > **Megjegyzés — alternatív védelem: `vlan dot1q tag native`.** A fenti BLACKHOLE-módszer mellett létezik egy másik bevált technika is: a globális `vlan dot1q tag native` parancs, amely a natív VLAN-t is **címkézve** küldi a trunkon. Ilyenkor a támadó külső (natív) címkéjét a switch nem fogadja el natívnak, mert minden — a natív VLAN-ba tartozó — keret is címkét visel, így a double-tagging meghiúsul. A két védelem közti különbség:
 >
-> - **NATIVE_BLACKHOLE (jelen labor):** a natív VLAN egy üres, dedikált VLAN-ra (999) billen, amelyben nincs host és nincs SVI sem. Előnye: a címkézetlen keretek garantáltan egy „semmi” VLAN-ba hullanak, és **Packet Tracerben is működik**. Hátránya: megváltozik a natív VLAN azonosítója, így ha például a menedzsment ültetnéd a natívba, az ütközne ezzel a beállítással.
+> - **NATIVE_BLACKHOLE (jelen labor):** a natív VLAN egy üres, dedikált VLAN-ra (999) billen, amelyben nincs host és nincs SVI sem. Előnye: a címkézetlen keretek garantáltan egy „semmi” VLAN-ba hullanak, és a koncepció **Packet Tracerben is bemutatható** (a támadó keretinjektáláshoz valós/emulált környezet kell). Hátránya: megváltozik a natív VLAN azonosítója, így ha például a menedzsment ültetnéd a natívba, az ütközne ezzel a beállítással.
 > - **`vlan dot1q tag native`:** a natív VLAN marad, de **címkével** utazik. Előnye: a natív VLAN tartalma (akár menedzsment) érintetlen marad, ez az IEEE 802.1Q-nak megfelelő szigorú megoldás. Hátránya: csak **valós IOS-on** támogatott (Cisco 2960 is tudja), **Packet Tracerben nem él**; emellett a trunk mindkét végén konzisztensen kell érvényesülnie, és a régebbi/embedded eszközök nem tolerálják a címkézett natív kereteket.
 >
 > Ebben a laborban azért maradt a BLACKHOLE-megoldás, mert az azonos Labor-környezetben szimulálható és a leglátványosabb, de valós hálózatban — ha a natív VLAN-ban kell hagyni a menedzsmentet — a `vlan dot1q tag native` az erősebb választás.
@@ -1885,14 +1884,14 @@ python push_config.py inventory.yml configs/mitigations.yml ip-source-guard
 sudo python attacker/lldp_recon.py eth0 --inject
 ```
 
-**(2) Megfigyelés:** LLDPDU-k láthatók (rendszernév, portok), és hamis LLDPDU injektálható.\
+**(2) Megfigyelés:** a baseline-ban az LLDP be van kapcsolva, ezért a szkript LLDPDU-kat lát (rendszernév, portok), és hamis LLDPDU is injektálható.\
 **(3) Védelem** (PC-A):
 
 ``` bash
 python push_config.py inventory.yml configs/mitigations.yml lldp-hardening
 ```
 
-**(4) Újratámadás:** a user-portokon nincs LLDP TX/RX.
+**(4) Újratámadás:** a user-portokon nincs LLDP TX/RX (`show lldp interface Fa0/1`), így a szkript nem lát több LLDPDU-t.
 
 > **Platformfüggő:** egyes IOS-buildeken csak globális `no lldp run` létezik portszintű parancs helyett. Első alkalommal teszteld a saját IOS-odon.
 
@@ -1913,14 +1912,14 @@ python push_config.py inventory.yml configs/mitigations.yml lldp-hardening
 sudo python attacker/icmp_redirect.py eth0 <PC-V-IP> 172.16.10.1
 ```
 
-**(2) Megfigyelés:** a PC-V route-táblája a támadón át vezet — ellenőrzés a PC-V-n: `ip route`.\
+**(2) Megfigyelés:** a PC-V route-táblája a támadón át vezet — ellenőrzés a PC-V-n: `ip route get 8.8.8.8`, Wireshark-szűrő: `icmp.type == 5`.\
 **(3) Védelem** (PC-A):
 
 ``` bash
 python push_config.py inventory.yml configs/mitigations.yml icmp-redirect
 ```
 
-**(4) Újratámadás:** a router többé sosem küld ICMP redirectet.
+**(4) Újratámadás:** futtasd újra a támadást, majd ellenőrizd a PC-V route-tábláját és a routert: `show ip interface Gi0/1.10 | include redirects` — „ICMP redirects are never sent”. Az R1-es `no ip redirects` a router által küldött redirecteket tiltja; a tanulság, hogy a hostnak sem szabad vakon elfogadnia redirectet (Linuxon `accept_redirects=0`).
 
 ## 23. Kritikus sorrend és fázisközi figyelmeztetések
 
@@ -1931,7 +1930,7 @@ Ezeket a `mitigations.yml` fejléce is említi („lásd a 23. fejezet") — eze
 3.  **12. fázis: `accept_redirects=1` a PC-V-n.** A redirect-demóhoz a PC-V-n engedélyezni kell a redirectek elfogadását (lásd 12. fázis). A lecke épp az, hogy éles rendszeren ez miért van tiltva.
 4.  **err-disabled portok helyreállítása.** A 2. fázis (`violation shutdown`) és a 6. fázis (BPDU Guard) után a Fa0/3 **err-disabled** állapotba kerülhet. A **következő támadás futtatása ELŐTT** állítsd helyre a portot az eszköz konzolján/SSH-n:
 
-```         
+```text
 configure terminal
 interface fa0/3
 shutdown
@@ -1961,9 +1960,9 @@ python verify.py inventory.yml --json eredmeny.json  # gépi kiértékeléshez (
 python verify.py inventory.yml --only S1             # csak egy eszköz ellenőrzése
 ```
 
-**Mit csinál:** **28 ellenőrzést** futtat. Minden ellenőrzés pozitív (KELL szerepelnie) és/vagy negatív (NEM SZABAD szerepelnie) regex-mintákkal nézi meg az eszköz `show`-kimenetét. A szkript **nem ad jegyet és nem pontoz** — minden sornál kiírja, hogy **Pipa** (a védelem a helyén van) vagy **Hiba** (hiányzik/rossz a beállítás), a végén pedig összesíti: `Átment ellenőrzések: X / 28`, és felsorolja a hibás sorokat.
+**Mit csinál:** **27 ellenőrzést** futtat. Minden ellenőrzés pozitív (KELL szerepelnie) és/vagy negatív (NEM SZABAD szerepelnie) regex-mintákkal nézi meg az eszköz `show`-kimenetét. A szkript **nem ad jegyet és nem pontoz** — minden sornál kiírja, hogy **Pipa** (a védelem a helyén van) vagy **Hiba** (hiányzik/rossz a beállítás), a végén pedig összesíti: `Átment ellenőrzések: X / Y` (a `Y` a ténylegesen futtatott ellenőrzések száma; mindhárom eszköz elérhető esetén 27), és felsorolja a hibás sorokat.
 
-A szkript **kilépési kódja 0, ha minden (elérhető eszközön futtatott) ellenőrzés átment**, és 1, ha legalább egy megbukott (CI-barát). Az eredményt (`Átment ellenőrzések: ___/28`) írd be a `hallgatoi-feladatlap.md` megfelelő mezőjébe.
+A szkript **kilépési kódja 0, ha minden (elérhető eszközön futtatott) ellenőrzés átment**, és 1, ha legalább egy megbukott vagy **egyik eszköz sem érhető el** (CI-barát, nem ad hamis „zöldet” üres futásra). Az eredményt (`Átment ellenőrzések: ___/Y`) írd be a `hallgatoi-feladatlap.md` megfelelő mezőjébe.
 
 ## 25. Reflexió (adatvédelmi lap)
 
@@ -1986,8 +1985,10 @@ python push_config.py inventory.yml configs/baseline.yml
 
 Majd takarítsd a maradékokat az eszközökön (konzol/SSH):
 
-- **sticky MAC-ek** és **DHCP snooping binding-ek**: a megfelelő `clear` parancsokkal,
-- **err-disabled portok**: `shutdown` / `no shutdown`, vagy `errdisable recovery cause …`.
+- **sticky MAC-ek**: `clear port-security sticky interface fa0/1` / `fa0/3`, majd ha kell `clear port-security all`,
+- **DHCP snooping binding-ek**: `clear ip dhcp snooping binding` (a teljes tábla) vagy `clear ip dhcp snooping binding 172.16.10.x`,
+- **DAI-statisztika** (opcionális): `clear ip arp inspection statistics`,
+- **err-disabled portok**: `interface fa0/3` → `shutdown` / `no shutdown`, vagy globálisan `errdisable recovery cause psecure-violation` / `errdisable recovery cause bpduguard`.
 
 A 12. fázis miatt a PC-V-n érdemes a redirect-elfogadást visszaállítani a biztonságos alapértelmezésre:
 

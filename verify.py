@@ -128,7 +128,7 @@ CHECKS = [
         "id": "s1-dai-trust",
         "device": "S1",
         "cmd": "show ip arp inspection",
-        "expect": [(r"Fa0/24\s+Trust", True)],
+        "expect": [(r"Fa0/24\s+Trust", True), (r"Gi0/1\s+Trust", True)],
         "attack": "5. ARP poisoning",
     },
     {
@@ -362,6 +362,10 @@ def main():
     ok_cnt = len([r for r in results if r["passed"] is True])
     fail_cnt = len([r for r in results if r["passed"] is False])
     skip_cnt = len([r for r in results if r["passed"] is None])
+    if total == 0:
+        print(" Eredmény: egyik eszköz sem érhető el — az ellenőrzés NEM érvényes.")
+        print("=" * 78)
+        sys.exit(1)
     print("-" * 78)
     print(
         f" Átment ellenőrzések: {ok_cnt} / {total}"
@@ -413,7 +417,7 @@ def main():
             )
         print(f"\n[+] JSON mentve: {args.json}")
 
-    sys.exit(0 if fail_cnt == 0 else 1)
+    sys.exit(0 if (fail_cnt == 0 and total > 0) else 1)
 
 
 if __name__ == "__main__":

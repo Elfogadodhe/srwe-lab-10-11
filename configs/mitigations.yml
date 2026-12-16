@@ -64,6 +64,8 @@ dai:
     interfaces:
       FastEthernet0/24:                           # trunk S2 felé — trust
         - ip arp inspection trust
+      GigabitEthernet0/1:                         # trunk R1 felé — trust
+        - ip arp inspection trust
       FastEthernet0/1:
         - ip arp inspection limit rate 15
       FastEthernet0/3:
