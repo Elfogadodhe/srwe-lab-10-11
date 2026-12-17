@@ -5,6 +5,10 @@ __pycache__/
 .venv/
 venv/
 
+# Teszt / lint gyorsítótár
+.pytest_cache/
+.ruff_cache/
+
 # Capture / lab melléktermékek
 *.pcap
 *.pcapng

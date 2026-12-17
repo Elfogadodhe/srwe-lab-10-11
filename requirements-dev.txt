@@ -1,0 +1,4 @@
+# Fejlesztői / CI függőségek (a futtatáshoz elegendő a requirements.txt)
+-r requirements.txt
+pytest>=8.0
+ruff>=0.6

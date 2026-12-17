@@ -306,7 +306,18 @@ def run_check(conn, check):
     return (not failed), (" | ".join(failed) if failed else "OK"), output
 
 
+def _ensure_utf8_stdout():
+    """Magyar kiírások Windows konzolon is UTF-8-asak legyenek."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure:
+        try:
+            reconfigure(encoding="utf-8")
+        except (ValueError, OSError):
+            pass
+
+
 def main():
+    _ensure_utf8_stdout()
     ap = argparse.ArgumentParser(description="SRWE labor védelem-ellenőrző")
     ap.add_argument("inventory", help="inventory.yml útvonala")
     ap.add_argument("--verbose", "-v", action="store_true", help="nyers kimenetek")

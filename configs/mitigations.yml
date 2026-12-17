@@ -187,6 +187,10 @@ native-vlan-hardening:
     post:
       - show interfaces trunk
   S2:
+    global:
+      - vlan 999
+      - name NATIVE_BLACKHOLE
+      - exit
     interfaces:
       FastEthernet0/24:
         - switchport mode trunk

@@ -17,6 +17,34 @@
 
 ---
 
+## Platformi előkészületek (Windows / Linux / macOS)
+
+A feladatlap parancsai **platform-semlegesek**: a `<IFACE>` jelöli a laborhálózathoz csatlakozó kártyát. A pontos nevet minden rendszeren ezzel nézheted meg:
+
+```bash
+python -c "from scapy.all import get_if_list; print(get_if_list())"
+```
+
+| Platform | `<IFACE>` példa | Jog a támadó szkriptekhez | Előfeltétel (scapy) | Venv aktiválása |
+|---|---|---|---|---|
+| Linux | `eth0`, `ens33` | `sudo` | root vagy `CAP_NET_RAW` | `source .venv/bin/activate` |
+| macOS | `en0` | `sudo` | `brew install libpcap` | `source .venv/bin/activate` |
+| Windows | `Ethernet` | emelt szintű PowerShell/CMD | **Npcap** (WinPcap API-kompatibilis mód) | `.venv\Scripts\Activate.ps1` |
+
+**Támadó parancsok értelmezése.** A `sudo python attacker/<szkript>.py <IFACE> ...` alak Linux/macOS-ra vonatkozik. Windowson ugyanaz emelt szintű PowerShellben:
+
+```powershell
+& .\.venv\Scripts\python.exe attacker\<szkript>.py "Ethernet" ...
+```
+
+Ha Linux/macOS-en a `sudo` miatt `ModuleNotFoundError: scapy`-t kapsz, a venv Pythonjának teljes útját használd: `sudo .venv/bin/python attacker/<szkript>.py <IFACE> ...`.
+
+**Megfigyelő parancsok.** Linux/macOS: `sudo tcpdump -i <IFACE> ...`; Windows: Wiresharkban a Display filter (`arp`, `icmp`, `bootp`), vagy `tshark -i "Ethernet" -f icmp`. A könyvben szereplő `tcpdump`-parancsok Windowson a megadott Wireshark-szűrővel egyenértékűek.
+
+**Kódolás.** A repository egységesen **UTF-8**. Ha Windowson `UnicodeDecodeError: 'charmap' codec...` hibát kapsz, **ne** mentd át a fájlt Latin-1/cp1250-re — frissítsd a szkripteket (explicit `encoding="utf-8"`), illetve régi verzióhoz használj `PYTHONUTF8=1`-et.
+
+---
+
 ## Fázis 0 — Alapkonfiguráció (baseline) feltöltése
 
 **Parancs:**
@@ -40,7 +68,7 @@ _________________________________________________________________________
 
 ## Fázis 1 – MAC address table overflow (MAC flooding)
 
-**Támadás:** `sudo python attacker/mac_flood.py eth0 10000`
+**Támadás:** `sudo python attacker/mac_flood.py <IFACE> 10000`
 
 **Megfigyelés (S1):** `show mac address-table count`
 
@@ -50,7 +78,7 @@ _________________________________________________________________________
 | Szabad bejegyzések | ______ | ______ |
 | Teljes kapacitás | ______ | ______ |
 
-**Megfigyelés (PC‑V):** a támadás **előtt** indíts csomagfigyelőt: `sudo tcpdump -i eth0 -n ether host <GW‑MAC>` (Windowson Wireshark: `ether host <GW‑MAC>`). A szűrő a gateway MAC‑ét forrásként és célként is illeszti, így a véletlen MAC‑ekre visszaküldött ICMP‑válaszokat is mutatja. `<GW‑MAC>` = az R1 Gi0/1 MAC‑címe (`show interfaces GigabitEthernet0/1 | include Hardware`), vagy a PC‑V-n `ping 172.16.10.1` után az `arp -a` alapján. A szkript induláskor is kiírja a feloldott cél MAC‑et.
+**Megfigyelés (PC‑V):** a támadás **előtt** indíts csomagfigyelőt: `sudo tcpdump -i <IFACE> -n ether host <GW‑MAC>` (macOS: `en0`; Windows/Wireshark: `ether host <GW‑MAC>`). A szűrő a gateway MAC‑ét forrásként és célként is illeszti, így a véletlen MAC‑ekre visszaküldött ICMP‑válaszokat is mutatja. `<GW‑MAC>` = az R1 Gi0/1 MAC‑címe (`show interfaces GigabitEthernet0/1 | include Hardware`), vagy a PC‑V-n `ping 172.16.10.1` után az `arp -a` alapján. A szkript induláskor is kiírja a feloldott cél MAC‑et.
 
 | Metrika | Támadás előtt | Támadás után |
 |---|---|---|
@@ -86,7 +114,7 @@ _________________________________________________________________________
 | Violation mód | __________ | __________ |
 | Sticky MAC | __________ | __________ |
 
-**Újratámadás:** `sudo python attacker/mac_flood.py eth0 10000`
+**Újratámadás:** `sudo python attacker/mac_flood.py <IFACE> 10000`
 
 **Kérdés:** Miért hiúsult meg most a támadás?
 
@@ -101,7 +129,7 @@ _________________________________________________________________________
 
 ## Fázis 2 – MAC spoofing
 
-**Támadás:** `sudo python attacker/mac_spoof.py eth0 <PC-V-MAC>`
+**Támadás:** `sudo python attacker/mac_spoof.py <IFACE> <PC-V-MAC>`
 
 **Megfigyelés (S1):** `show port-security` + syslog üzenet.
 
@@ -124,7 +152,7 @@ _________________________________________________________________________
 
 ## Fázis 3 – DHCP starvation
 
-**Támadás:** `sudo python attacker/dhcp_starve.py eth0 250`
+**Támadás:** `sudo python attacker/dhcp_starve.py <IFACE> 250`
 
 **Megfigyelés (R1):** `show ip dhcp binding`
 
@@ -134,7 +162,7 @@ _________________________________________________________________________
 _________________________________________________________________________
 ```
 
-**Megfigyelés (PC-V):** `dhclient -v eth0` — Sikeres? _____ Miért nem?
+**Megfigyelés (PC-V):** új DHCP-kérés — Linux: `sudo dhclient -v eth0`; macOS: `sudo ipconfig set en0 DHCP`; Windows: `ipconfig /renew` (emelt szintű terminál). Sikeres? _____ Miért nem?
 
 ```
 _________________________________________________________________________
@@ -164,9 +192,21 @@ _________________________________________________________________________
 
 ## Fázis 4 – DHCP spoofing (rogue DHCP)
 
-**Támadás:** `sudo python attacker/rogue_dhcp.py eth0` — majd PC-V-n: `dhclient -r eth0 && dhclient -v eth0`
+**Támadás:** `sudo python attacker/rogue_dhcp.py <IFACE>` — majd PC-V-n új címkérés:
 
-**Megfigyelés (PC-V):** `ip route` és `cat /etc/resolv.conf`
+| Platform | DHCP renew |
+|---|---|
+| Linux | `sudo dhclient -r eth0 && sudo dhclient -v eth0` |
+| macOS | `sudo ipconfig set en0 DHCP` |
+| Windows | `ipconfig /release` then `ipconfig /renew` (emelt szintű terminál) |
+
+**Megfigyelés (PC-V):** a gateway és a DNS:
+
+| Platform | Parancs |
+|---|---|
+| Linux | `ip route get 8.8.8.8` és `cat /etc/resolv.conf` |
+| macOS | `route -n get 8.8.8.8` és `scutil --dns` |
+| Windows | `ipconfig` (Default Gateway, DNS-szerverek) 
 
 **Kérdés:** Ki a kiosztott gateway és DNS? Egyezik-e a legitim 172.16.10.1-gyel? _____
 
@@ -194,9 +234,9 @@ _________________________________________________________________________
 
 ## Fázis 5 – ARP poisoning (kétirányú MITM)
 
-**Támadás:** `sudo python attacker/arp_spoof.py eth0 172.16.10.20 172.16.10.1`
+**Támadás:** `sudo python attacker/arp_spoof.py <IFACE> 172.16.10.20 172.16.10.1`
 
-**Megfigyelés (PC-V):** `arp -a | grep 172.16.10.1`
+**Megfigyelés (PC-V):** `arp -a | grep 172.16.10.1` (Linux/macOS) vagy `arp -a | findstr 172.16.10.1` (Windows CMD) / `Get-NetNeighbor -IPAddress 172.16.10.1` (PowerShell)
 
 **Kérdés:** Milyen MAC-cím tartozik a gateway-hez? Egyezik-e a támadó MAC-jével? _____
 
@@ -223,8 +263,8 @@ _________________________________________________________________________
 
 ## Fázis 6 – STP manipuláció
 
-**Támadás:** `sudo python attacker/stp_takeover.py eth0`
-(Alternatíva a megbízhatóság kedvéért: `sudo brctl addbr br0 && sudo brctl setbridgeprio br0 0 && sudo ip link set br0 up`)
+**Támadás:** `sudo python attacker/stp_takeover.py <IFACE>`
+(**Csak Linux, opcionális alternatíva:** `sudo brctl addbr br0 && sudo brctl setbridgeprio br0 0 && sudo ip link set br0 up`. macOS-en/Windowson maradj a scapy-s BPDU-nál.)
 
 **Megfigyelés (S1):** `show spanning-tree root`
 
@@ -258,7 +298,7 @@ _________________________________________________________________________
 
 ## Fázis 7 – VLAN hopping és DTP
 
-**Felderítés:** `sudo python attacker/vlan_hop_recon.py eth0`
+**Felderítés:** `sudo python attacker/vlan_hop_recon.py <IFACE>`
 
 **Kérdés:** Láttál DTP-keretet? Mit jelent ez a port működési módjára nézve?
 
@@ -284,7 +324,7 @@ _________________________________________________________________________
 
 ## Fázis 8 – CDP felderítés és Telnet
 
-**Felderítés:** `sudo python attacker/cdp_telnet_recon.py eth0 10.0.99.1`
+**Felderítés:** `sudo python attacker/cdp_telnet_recon.py <IFACE> 10.0.99.1`
 
 **Kérdés:** Milyen információkat árult el a CDP a switchről? (Sorolj fel hármat!)
 
@@ -304,7 +344,7 @@ _________________________________________________________________________
 | SSH-verzió | _____ | _____ |
 | VTY-átvitel | _____ | _____ |
 
-**Telnet próba újra:** `telnet 10.0.99.1` — Sikerül-e csatlakozni? Miért?
+**Telnet próba újra:** `telnet 10.0.99.1` (ha a kliens nincs telepítve: Linux/macOS `nc -zv 10.0.99.1 23`, Windows PowerShell `Test-NetConnection 10.0.99.1 -Port 23`) — Sikerül-e csatlakozni? Miért?
 
 ```
 _________________________________________________________________________
@@ -316,9 +356,9 @@ _________________________________________________________________________
 
 ## Fázis 9 – 802.1Q double-tagging
 
-**Támadás:** `sudo python attacker/vlan_double_tag.py eth0 172.16.20.10`
+**Támadás:** `sudo python attacker/vlan_double_tag.py <IFACE> 172.16.20.10`
 
-**Megfigyelés (PC-W, VLAN 20):** `tcpdump -i eth0 icmp`
+**Megfigyelés (PC-W, VLAN 20):** Linux/macOS `sudo tcpdump -i <IFACE> -n icmp`; Windows Wireshark display filter: `icmp`
 
 **Kérdés:** Megérkezett-e az ICMP echo request a VLAN 10-es támadótól? _____
 
@@ -352,7 +392,7 @@ _________________________________________________________________________
 
 ## Fázis 10 – IP spoofing
 
-**Támadás:** `sudo python attacker/ip_spoof.py eth0 172.16.10.50`
+**Támadás:** `sudo python attacker/ip_spoof.py <IFACE> 172.16.10.50`
 
 **Kérdés:** A hamis 172.16.10.50 szerepel-e a DHCP snooping binding táblában? _____
 
@@ -385,7 +425,7 @@ _________________________________________________________________________
 
 ## Fázis 11 – LLDP felderítés
 
-**Felderítés:** `sudo python attacker/lldp_recon.py eth0 --inject`
+**Felderítés:** `sudo python attacker/lldp_recon.py <IFACE> --inject`
 
 **Kérdés:** Láttál LLDPDU-t? Mit árul el az LLDP a hálózatról? (Három elem!)
 
@@ -409,7 +449,9 @@ _________________________________________________________________________
 
 ## Fázis 12 – ICMP redirect (gateway MITM)
 
-**Előkészület (PC-V):** `sysctl -w net.ipv4.conf.eth0.accept_redirects=1`
+**Előkészület (PC-V, CSAK LINUX!):** `sudo sysctl -w net.ipv4.conf.all.accept_redirects=1 && sudo sysctl -w net.ipv4.conf.eth0.accept_redirects=1`
+
+> macOS-en és Windowson nincs linuxos `sysctl`; a 12. fázishoz használj **Linux áldozat VM-et**. A támadógép lehet Windows, Linux vagy macOS.
 
 **Kérdés:** Miért tiltja ezt alapértelmezetten a modern Linux-kernel? Miről árulkodik ez a beállítás?
 
@@ -418,9 +460,9 @@ _________________________________________________________________________
 _________________________________________________________________________
 ```
 
-**Támadás:** `sudo python attacker/icmp_redirect.py eth0 172.16.10.20 172.16.10.1`
+**Támadás:** `sudo python attacker/icmp_redirect.py <IFACE> 172.16.10.20 172.16.10.1`
 
-**Megfigyelés (PC-V):** `ip route get 8.8.8.8` — Települt-e a támadón át vezető route? _____
+**Megfigyelés (PC-V):** Linux `ip route get 8.8.8.8`, macOS `netstat -rn`, Windows `route print` — Települt-e a támadón át vezető route? _____
 
 **Védelem:** `python push_config.py inventory.yml configs/mitigations.yml icmp-redirect`
 
@@ -450,7 +492,7 @@ _________________________________________________________________________
 python verify.py inventory.yml
 ```
 
-**Eredmények átmásolása** (a `verify.py` 27 ellenőrzést futtat mind a 12 támadás ellen; az alábbi sorok ezek csoportjai):
+**Eredmények átmásolása** (a `verify.py` 28 ellenőrzést futtat mind a 12 támadás ellen; az alábbi sorok ezek csoportjai):
 
 | Ellenőrzés | Várt | Tényleges | OK (I/N) |
 |---|---|---|---|
@@ -464,7 +506,7 @@ python verify.py inventory.yml
 | LLDP TX/RX letiltva user-portokon | Igen | _____ | ___ |
 | ICMP redirect letiltva (R1, VLAN 10 és 20 alinterfész) | Igen | _____ | ___ |
 
-**Átment ellenőrzések:** ___ / 27
+**Átment ellenőrzések:** ___ / 28
 
 **Teljesített fázisok száma:** ___ / 12
 

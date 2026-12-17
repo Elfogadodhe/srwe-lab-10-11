@@ -19,7 +19,7 @@ A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járj
 | `configs/baseline.yml` | Kiinduló (sebezhető) eszközbeállítások |
 | `configs/mitigations.yml` | Védelmi beállítások fázisonként (szekciókra bontva) |
 | `push_config.py` | Beállításokat tölt az eszközökre a YAML-ekből (netmiko) |
-| `attacker/` | A 12 támadó szkript (scapy) — a Linux ATTACKER gépen fut |
+| `attacker/` | A 12 támadó szkript (scapy) + `_common.py` — Windows, Linux és macOS ATTACKER gépen is fut (lásd lent) |
 | `verify.py` | Ellenőrző szkript: 28 regex-ellenőrzés + JSON-kimenet. **Nem ad jegyet és nem pontoz** — csak megnézi, hogy minden védelem a helyén van-e (Pipa/Hiba). |
 
 ## A 12 fázis
@@ -38,6 +38,18 @@ A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járj
 12. ICMP redirect (gateway MITM) → `icmp-redirect`
 
 A következő iterációk bővítési roadmapját (13–16. fázis: HSRP eltérítés, IPv6 RA spoofing, DHCPv6 starvation/spoofing, VTP injection) lásd: `docs/AI-instrukcio.md`, RÉSZ 0.
+
+## Platformtámogatás (Windows / Linux / macOS)
+
+A Python-szkriptek (`push_config.py`, `verify.py`, `attacker/*.py`) mindhárom platformon futnak. A fájlok egységesen **UTF-8**-ak (`.editorconfig`, `.gitattributes`, `tests/test_encoding.py`), és minden fájlművelet explicit `encoding="utf-8"`-ot használ.
+
+| Platform | Python / venv | Támadó szkriptek (raw socket) | Interfész példa | Megfigyelés |
+|---|---|---|---|---|
+| Linux | `python -m venv .venv`, `source .venv/bin/activate` | `sudo .venv/bin/python attacker/mac_flood.py eth0 10000` | `eth0`, `ens33` | `sudo tcpdump -i eth0` |
+| macOS | `python -m venv .venv`, `source .venv/bin/activate` | `sudo .venv/bin/python attacker/mac_flood.py en0 10000` (`brew install libpcap`) | `en0` | `sudo tcpdump -i en0` |
+| Windows | `python -m venv .venv`, `.venv\Scripts\Activate.ps1` | emelt PowerShell: `& .\.venv\Scripts\python.exe attacker\mac_flood.py "Ethernet" 10000` (**Npcap**, WinPcap API-kompatibilis mód) | `Ethernet` | Wireshark / `tshark -i "Ethernet"` |
+
+Az interfész argumentum **opcionális**: ha kimarad, a szkript az első nem-loopback kártyát választja. A pontos neved így nézheted meg: `python -c "from scapy.all import get_if_list; print(get_if_list())"`. A 12. fázis (ICMP redirect) kivétel: az áldozatnak Linux VM-et kell használni, mert macOS/Windows nem támogatja a linuxos `sysctl`-beállítást.
 
 ## SSH kompatibilitás (R1, régi IOS)
 
@@ -60,10 +72,12 @@ Helyben:
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                      # a YAML-ok, push_config és verify statikus tesztjei
+pytest                      # YAML-, encoding-, könyv-szinkron- és statikus tesztek
 ruff check .                # csak szintaktikai/névfeloldási hibákra
 python push_config.py inventory.yml configs/baseline.yml --dry-run
 ```
+
+Windows PowerShellben ugyanez: `py -m pip install -r requirements-dev.txt`, `py -m pytest`, `py -m ruff check .`. A CI mátrixa `ubuntu-latest`, `windows-latest` és `macos-latest` rendszereken futtatja ugyanezeket.
 
 ## Ismert hiba: UTF-8 encoding (javítva)
 
@@ -76,7 +90,8 @@ tartalmaznak ékezetes (magyar) karaktereket.
 **Megoldás:** minden fájlművelet explicit `encoding="utf-8"` paraméterrel történik
 (`push_config.py`: YAML beolvasás; `verify.py`: inventory beolvasás és JSON mentés).
 Ha régebbi verziót használsz, frissítsd a szkripteket, vagy futtasd Python-t
-`PYTHONUTF8=1` környezeti változóval.
+`PYTHONUTF8=1` környezeti változóval. **Ne állítsd át a fájlokat Latin-1/cp1250
+kódolásra** — az csak ideiglenes kerülőút, és a CI UTF-8-guard tesztje bukik rajta.
 
 ## Biztonsági megkötés
 

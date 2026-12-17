@@ -59,7 +59,7 @@ Minden protokoll esetén elemezd: **mit lát a támadó**, **mit tud módosítan
 
 ### 2.2 Kitöltendő: saját megfigyeléseid a laborból
 
-A MITM-pozíció megszerzése után (5. fázis, ARP poisoning) a PC-V tcpdumpjában milyen protokollokat láttál?
+A MITM-pozíció megszerzése után (5. fázis, ARP poisoning) a PC-V csomagfigyelőjében (Linux/macOS: `tcpdump`, Windows: Wireshark) milyen protokollokat láttál?
 
 ```
 Megfigyelt protokoll     Titkosítva látszott?     Mit tudtál volna kiolvasni belőle?
@@ -69,7 +69,7 @@ ______________________   _______________________   _____________________________
 ______________________   _______________________   ________________________________
 ```
 
-**Kérdés:** Ha a labori forgalomban HTTP is lett volna, mit láttál volna a tcpdumpban, amit HTTPS esetén nem?
+**Kérdés:** Ha a labori forgalomban HTTP is lett volna, mit láttál volna a csomagfigyelőben (`tcpdump` / Wireshark), amit HTTPS esetén nem?
 
 ```
 _________________________________________________________________________
@@ -178,7 +178,7 @@ A labor maga is **személyes adatokat érinthet** (a lehallgatott forgalom máso
 |---|---|---|
 | Csak szintetikus/tesztforgalmat figyeltünk, nem valós felhasználói adatot | __ | ______ |
 | A fogadott csomagokról nem készült mentés vagy archiválás a laboron kívülre | __ | ______ |
-| A tcpdump-kimenetek a labor végén törölve lettek | __ | ______ |
+| A tcpdump/Wireshark-rögzítések a labor végén törölve lettek | __ | ______ |
 | Ha véletlenül láttunk valódi nevet/jelszót, azt nem dokumentáltuk | __ | ______ |
 | A MITM-eszköz a labor végén le lett választva | __ | ______ |
 
