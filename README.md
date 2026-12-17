@@ -12,7 +12,7 @@ A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járj
 | `docs/hallgatoi-feladatlap.md` | Hallgatói munkalap (12 fázis, kitöltendő) |
 | `docs/reflexios-lap.md` | Reflexiós és adatvédelmi lap (MITM / HTTP / HTTPS / DNS / DoH elemzés, GDPR) |
 | `docs/index-es-deploy-checklist.md` | Deployment checklist + oktatói megoldókulcs |
-| `docs/AI-instrukcio.md` | AI-instrukció (reprodukciós instrukció + bővítési roadmap) |
+| `AGENTS.md` | AI-ügynök instrukció a repo gyökerében (reprodukciós instrukció + bővítési roadmap) |
 | `docs/packet-tracer-kompatibilitas.md` | Packet Tracer kompatibilitási mátrix (mi játszható el PT-ben, mi igényel valós IOS-t/emulátort) |
 | `requirements.txt` | Python-függőségek (netmiko, pyyaml, scapy) — `pip install -r requirements.txt` |
 | `inventory.yml` | Eszközleltár (IP, hitelesítés) a `push_config.py`-hoz |
@@ -37,7 +37,7 @@ A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járj
 11. LLDP recon → `lldp-hardening`
 12. ICMP redirect (gateway MITM) → `icmp-redirect`
 
-A következő iterációk bővítési roadmapját (13–16. fázis: HSRP eltérítés, IPv6 RA spoofing, DHCPv6 starvation/spoofing, VTP injection) lásd: `docs/AI-instrukcio.md`, RÉSZ 0.
+A következő iterációk bővítési roadmapját (13–16. fázis: HSRP eltérítés, IPv6 RA spoofing, DHCPv6 starvation/spoofing, VTP injection) lásd: `AGENTS.md`, RÉSZ 0.
 
 ## Platformtámogatás (Windows / Linux / macOS)
 

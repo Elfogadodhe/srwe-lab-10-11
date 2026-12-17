@@ -1,6 +1,6 @@
-# AI-Instrukció: SRWE M10–11 Laborfeladat Automatizált Előállítása
+# AGENTS.md — AI-instrukció: SRWE M10–11 Laborfeladat Automatizált Előállítása
 
-*Dokumentum-verzió: v3.6 | Utolsó frissítés: 2026-12-15*
+*Dokumentum-verzió: v3.7 | Utolsó frissítés: 2026-12-17*
 
 ## RÉSZ 0 — KIEGÉSZÍTŐ TÁMADÁSI JAVASLATOK (bővítési roadmap)
 
@@ -247,13 +247,15 @@ srwe-lab/
 
 ---
 
-*Dokumentum-verzió: v3.6 | Utolsó frissítés: 2026-12-15*
+*Dokumentum-verzió: v3.7 | Utolsó frissítés: 2026-12-17*
 
 ---
 
 ## VÁLTOZÁSNAPLÓ
 
 > Munkamenetre vonatkozó változásnapló. Minden módosítás timestamp-pel (ÉÉÉÉ-HH-NN).
+
+> - **2026-12-17 (v3.7):** **Az instrukciós dokumentum `AGENTS.md`-re került a repo gyökerébe.** A korábbi `docs/AI-instrukcio.md` átkerült a gyökérbe és átneveződött szabványos AI-ügynök-instrukciós névre (`git mv`, így a története megmaradt). Frissítve minden hivatkozás: `README.md` (repó-struktúra táblázat + bővítési roadmap) és `docs/srwe-labor-konyv.md` (28. fejezet). A régi v2.6-os bejegyzésben szereplő `AI-instrukcio.md` név történelmi tény maradt; a jelenlegi elérési út mindenütt `AGENTS.md`. Instrukció v3.7-re frissítve.
 
 > - **2026-12-15 (v3.6):** **Teljes körű UTF-8 + Windows/Linux/macOS támogatás.** Új `attacker/_common.py`: platformfüggetlen interfészválasztás (`pick_iface`: argv > első nem-loopback > scapy alapértelmezett), `mac_of`/`ip_of` (`get_if_hwaddr`/`get_if_addr` a `conf.iface.mac`/`.ip` helyett), `sniff_forever` (1 mp-es ciklus a megbízható Ctrl+C-hez Windowson), `ensure_utf8_stdout`, `ensure_privileges`. Mind a 12 szkript ezt használja; a `sudo python ... eth0` rövidítés mellé Windows PowerShell-példa és `en0`/`Ethernet` megfelelő került a docstringekbe. A `push_config.py` kivételkezelése `NetmikoBaseException` + `SSHException` + `OSError`re bővült. Új `.editorconfig`, `.gitattributes`, `tests/test_encoding.py`, `tests/test_book_script_sync.py`, `tests/test_attacker_common.py`; a CI mátrisa `ubuntu-latest`/`windows-latest`/`macos-latest` × Python 3.10/3.12. A könyv 12 beágyazott szkriptmásolata újraszinkronizálva a repóval. Dokumentált kivétel: a 12. fázis ICMP-redirectje Linux áldozat VM-et igényel (macOS/Windows `_sysctl_`-nincs). A korábbi „Latin-1re állítottam VSCode-ban" kerülőút **nem** elfogadott végállapot: a repo egységesen UTF-8.
 > - **2026-12-15 (v3.5):** **1. fázis: a CAM flood unicast cél‑MAC‑re állt át.** A `mac_flood.py` korábban broadcast célra (`ff:ff:ff:ff:ff:ff`) küldte a véletlen forrás‑MAC‑ú kereteket — a switch azonban a broadcastöt üres CAM mellett is minden portra kiküldi, így a „PC‑V idegen forgalmat lát” megfigyelés semmit nem bizonyított. A szkript most a gateway (R1, `172.16.10.1`) unicast MAC‑ét használja célként: alapértelmezésben scapy `getmacbyip()`-vel oldja fel (a telepített scapy 2.8.0-ban ez nem fogad `iface=` paramétert, ezért `conf.iface` elegendő), opcionális 3. argumentumként felülírható; ha a feloldás sikertelen, hibát ír és kilép. A kétargumentumos futtatási parancs változatlan. A megfigyelés bizonyítéka: a CAM feltöltése után a gateway által a véletlen forrás‑MAC‑ekre visszaküldött ICMP port‑unreachable válaszok cél‑MAC‑e már nincs a táblában, így a switch azokat *unknown unicast*‑ként a PC‑V Fa0/1‑ére is kiküldi (a támadás elején még csak a Fa0/3‑ra mennek). Frissítve: `attacker/mac_flood.py`, a konyv §19.1 beágyazott másolata és az 1. fázis megfigyelési szövege (`ether host <GW‑MAC>` szűrő, `not arp` tipp törölve), a hallgatói feladatlap (PC‑V megfigyelés + „Miért nem broadcast?” kérdés), a reflexiós lap 1. sora, valamint új regressziós teszt a `tests/test_attacker_scripts.py`-ben. A CAM VLAN‑hoz kötött, de a támadó (Fa0/3), PC‑V (Fa0/1) és R1 (Gi0/1.10) mind VLAN 10‑ben van; a sima 2960 ~8024 szabad CAM‑bejegyzését a 10 000 keret biztosan feltölti. Instrukció v3.5-re frissítve.
