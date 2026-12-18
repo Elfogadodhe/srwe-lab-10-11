@@ -504,7 +504,7 @@ _________________________________________________________________________
 python verify.py inventory.yml
 ```
 
-**Eredmények átmásolása** (a `verify.py` 30 ellenőrzést futtat mind a 12 támadás ellen; az alábbi sorok ezek csoportjai):
+**Eredmények átmásolása** (a `verify.py` összesen 30 ellenőrzést futtat a 12 fázis védelmeire; az alábbi sorok ezek csoportjai):
 
 | Ellenőrzés | Várt | Tényleges | OK (I/N) |
 |---|---|---|---|

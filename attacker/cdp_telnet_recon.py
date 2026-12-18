@@ -23,10 +23,19 @@ def telnet_probe(ip):
     print(f"[*] Telnet-próba: {ip}:23 ...")
     try:
         s = socket.create_connection((ip, 23), timeout=3)
-        print(f"[!] NYITOTT TELNET: {s.recv(100)!r}")
-        s.close()
     except (socket.timeout, ConnectionRefusedError, OSError):
         print("[+] Telnet zárva/elutasítva — jó.")
+        return
+    # A kapcsolat felépülése önmagában NYITOTT portot jelent — a banner
+    # hiánya vagy késése nem állítható zárt portként (8. fázis).
+    with s:
+        print(f"[!] NYITOTT TELNET: {ip}:23 kapcsolódott")
+        try:
+            banner = s.recv(100)
+            if banner:
+                print(f"    Banner: {banner!r}")
+        except (socket.timeout, OSError):
+            print("    (banner nem érkezett — a port így is nyitott)")
 
 def main():
     ensure_utf8_stdout()

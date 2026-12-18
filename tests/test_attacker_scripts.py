@@ -113,3 +113,46 @@ def test_bounded_and_unbounded_sniff_helpers(root):
     for filename in ("lldp_recon.py", "cdp_telnet_recon.py"):
         source = (root / "attacker" / filename).read_text(encoding="utf-8")
         assert "sniff_for(" in source, filename
+
+
+def test_icmp_redirect_default_target_matches_documented_observation(root):
+    source = (root / "attacker" / "icmp_redirect.py").read_text(encoding="utf-8")
+    assert 'else "8.8.8.8/32"' in source
+    assert 'else "0.0.0.0/0"' not in source
+
+
+def test_dhcp_starve_generates_unique_client_macs(root):
+    mod = _attacker_module(root, "dhcp_starve.py")
+    macs = {mod.rand_client_mac() for _ in range(50)}
+    assert len(macs) == 50
+    assert all(len(mac) == 6 for mac in macs)
+    source = (root / "attacker" / "dhcp_starve.py").read_text(encoding="utf-8")
+    assert "chaddr = rand_client_mac().ljust(16" in source
+    assert "src=real_mac" in source   # L2 forrás-MAC változatlan marad
+    assert "struct" not in source
+
+
+def test_telnet_probe_reports_open_even_without_banner(root, monkeypatch, capsys):
+    mod = _attacker_module(root, "cdp_telnet_recon.py")
+
+    class FakeSocket:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def recv(self, _n):
+            raise TimeoutError  # socket.timeout alias, késő banner
+
+    monkeypatch.setattr(mod.socket, "create_connection", lambda *_a, **_k: FakeSocket())
+    mod.telnet_probe("10.0.99.1")
+    out = capsys.readouterr().out
+    assert "NYITOTT TELNET" in out
+    assert "banner nem érkezett" in out
+
+
+def test_lldp_ignores_flag_when_choosing_interface(root):
+    mod = _attacker_module(root, "lldp_recon.py")
+    assert mod.iface_arg(["--inject"]) is None
+    assert mod.iface_arg(["eth0", "--inject"]) == "eth0"

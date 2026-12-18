@@ -33,10 +33,16 @@ def show_lldp(pkt):
     print(f"[+] LLDPDU látva: {pkt[Ether].src}, {len(pkt)} bájt")
     print("    Payload (első 64 bájt):", bytes(pkt)[:64].hex())
 
+
+def iface_arg(args):
+    """A kapcsolók (`--inject`) nem interfésznév: az első nem-flag argumentum."""
+    return next((a for a in args if not a.startswith("--")), None)
+
+
 def main():
     ensure_utf8_stdout()
     ensure_privileges()
-    iface = pick_iface(sys.argv[1] if len(sys.argv) > 1 else None)
+    iface = pick_iface(iface_arg(sys.argv[1:]))
     conf.iface = iface
     our_mac = mac_of(iface)
     if "--inject" in sys.argv:

@@ -6,6 +6,10 @@ Futtatás (Linux/macOS): sudo python attacker/icmp_redirect.py eth0 <victim_ip> 
 Futtatás (Windows): emelt PowerShellben
   & .\.venv\Scripts\python.exe attacker\icmp_redirect.py "Ethernet" <victim_ip> <gateway_ip> [prefix]
 
+A [prefix] opcionális, alapértelmezése 8.8.8.8/32 — ez a könyvben használt
+`ip route get 8.8.8.8` megfigyelésnek megfelelő cél. Más célhoz add meg
+4. argumentumként (pl. 203.0.113.5/32).
+
 Megjegyzés: a demonstrációhoz az áldozat VM-en engedélyezni kell a redirecteket.
 Linux: sudo sysctl -w net.ipv4.conf.all.accept_redirects=1
 macOS/Windows: használj Linux áldozat VM-et a 12. fázishoz (lásd a könyv 22. részét).
@@ -33,7 +37,7 @@ def main():
               "python icmp_redirect.py <iface> <victim_ip> <gateway_ip> [prefix]",
               file=sys.stderr)
         sys.exit(1)
-    prefix = sys.argv[4] if len(sys.argv) > 4 else "0.0.0.0/0"
+    prefix = sys.argv[4] if len(sys.argv) > 4 else "8.8.8.8/32"
     conf.iface = iface
     try:
         vmac = resolve(victim, iface)

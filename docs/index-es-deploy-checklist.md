@@ -48,7 +48,7 @@ Már a repóban vannak, a helyükön:
 - `attacker/` mappa 12 scriptje (mac_flood.py, mac_spoof.py, dhcp_starve.py, rogue_dhcp.py, arp_spoof.py, stp_takeover.py, vlan_hop_recon.py, cdp_telnet_recon.py, vlan_double_tag.py, ip_spoof.py, lldp_recon.py, icmp_redirect.py)
 - `verify.py` (a repó gyökerében)
 
-**Fontos:** A `configs/baseline.yml` VTY szekciójában a következő soroknak kell szerepelniük (sebezhető, de elérhető kiinduló állapot):
+**Fontos:** A `configs/baseline.yml` S1/S2 **global + VTY szekciójában** a következő soroknak kell szerepelniük (sebezhető, de elérhető kiinduló állapot):
 ```yaml
 - enable secret cisco123
 - username admin privilege 15 secret cisco123

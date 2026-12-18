@@ -1,6 +1,7 @@
 # ------------------------------------------------------------------
 # Explicit fázis-előkészítő reset: a mitigations.yml ÁLTAL BEÁLLÍTOTT
-# védelek kikapcsolása + dinamikus állapotok tisztítása.
+# védelek kikapcsolása (a 8. fázis console/SSH/jelszó-titkosítás állapotát is,
+# hogy a reset+baseline determinisztikus legyen) + dinamikus állapotok tisztítása.
 # A push_config.py --prepare N ezt tölti fel elsőként, majd a baseline-t
 # és az 1..N-1. fázis védelmeit. A {pc_w_mac} értékét a pusher csak a 10.
 # fázistól (amikor a statikus binding már releváns) kérdezi be.
@@ -12,6 +13,12 @@ S1:
     - no spanning-tree vlan 10 root primary
     - cdp run
     - ip http server
+    - no service password-encryption
+    - no ip ssh version 2
+    - line console 0
+    - no login
+    - no password
+    - exit
     - line vty 0 4
     - transport input telnet ssh
     - exit
@@ -62,6 +69,8 @@ S2:
     - no ip arp inspection vlan 10
     - no spanning-tree vlan 10 root secondary
     - cdp run
+    - no service password-encryption
+    - no ip ssh version 2
     - no ip source binding {pc_w_mac} vlan 20 172.16.20.10 interface FastEthernet0/1
     - line vty 0 4
     - transport input telnet ssh

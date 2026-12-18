@@ -1,6 +1,6 @@
 # AGENTS.md — AI-instrukció: SRWE M10–11 Laborfeladat Automatizált Előállítása
 
-*Dokumentum-verzió: v3.8 | Utolsó frissítés: 2026-12-18*
+*Dokumentum-verzió: v3.9 | Utolsó frissítés: 2026-12-18*
 
 ## RÉSZ 0 — KIEGÉSZÍTŐ TÁMADÁSI JAVASLATOK (bővítési roadmap)
 
@@ -252,13 +252,15 @@ srwe-lab/
 
 ---
 
-*Dokumentum-verzió: v3.8 | Utolsó frissítés: 2026-12-18*
+*Dokumentum-verzió: v3.9 | Utolsó frissítés: 2026-12-18*
 
 ---
 
 ## VÁLTOZÁSNAPLÓ
 
 > Munkamenetre vonatkozó változásnapló. Minden módosítás timestamp-pel (ÉÉÉÉ-HH-NN).
+
+> - **2026-12-18 (v3.9):** **Teljes repó-audit — 7 hiba javítva.** (1) `icmp_redirect.py`: a redirect alapértelmezett célja `8.8.8.8/32` (korábban `0.0.0.0/0`, ami nem egyezett a dokumentált `ip route get 8.8.8.8` megfigyeléssel). (2) `dhcp_starve.py`: véletlen 6 bájtos `chaddr` minden DISCOVER-hez (a BOOTP első 6 bájtja a kliens-azonosító; a L2 forrás-MAC változatlan marad a port-security miatt). (3) `cdp_telnet_recon.py`: a nyitott Telnet-portot a banner késése ellenére is nyitottként jelzi. (4) `lldp_recon.py`: a `--inject` flag nem kerül interfész-névként feldolgozásra. (5) `configs/reset.yml`: a 8. fázis `service password-encryption`, console `login`/`password` és `ip ssh version 2` állapotát is visszaállítja — a reset+baseline determinisztikus. (6-7) Deploy-checklist és hallgatói lap pontosítása. Tesztek 82-re bővülve, a könyv beágyazott másolatai újraszinkronizálva. Instrukció v3.9-ra frissítve.
 
 > - **2026-12-18 (v3.8):** **Labor-stabilitás és hitelesség.** (1) Fázisonkénti előkészítés: `configs/reset.yml` + `push_config.py --prepare N` (reset → baseline → 1..N-1 védelem), így a fázisok nem rontják egymást — a CDP-t most a 8. fázis `hardening` szekciója kapcsolja ki, nem a 7. fázis. (2) A PC-W statikus IP-jéhez az `ip-source-guard` statikus source-bindingot kap; a MAC-címet a `push_config.py` **interaktívan, kötelezően bekéri** (nincs külön fájl/CLI-argumentum/inventory-mező), és IOS formátumra normalizálja. (3) R1 baseline önellátó SSH/Telnet-elérhetőséget kap. (4) `verify.py`: 30 ellenőrzés (új: R1 `Gi0/1.99` redirect, S2 IPSG, S2 statikus binding), valós IOS-kimenetekre igazított regexek és `alt_cmd` fallback. (5) Attacker javítások: LLDP TLV-keretezés, 35 bájt STP BPDU, ARP-feloldási hibakezelés, `0.0.0.0` ellenőrzés, Windows-barát `sniff_for`. (6) Packet Tracer kompatibilitási tartalom törölve (GNS3/EVE-NG/CML említések megmaradtak). Tesztek bővítve; a könyv beágyazott másolatai szinkronban vannak. Instrukció v3.8-ra frissítve.
 

@@ -131,6 +131,9 @@ RESET_PAIRS = {
     "no lldp transmit": "lldp transmit",
     "no lldp receive": "lldp receive",
     "transport input ssh": "transport input telnet ssh",
+    "service password-encryption": "no service password-encryption",
+    "ip ssh version 2": "no ip ssh version 2",
+    "password conpass": "no password",
 }
 
 
@@ -163,3 +166,13 @@ def test_reset_clears_dynamic_tables(reset):
         assert any("clear mac address-table" in cmd for cmd in post), device_name
         assert any("clear ip dhcp snooping binding" in cmd for cmd in post), device_name
         assert any("clear ip arp inspection" in cmd for cmd in post), device_name
+
+
+def test_reset_reverts_phase8_console_hardening(reset):
+    # A 8. fázis `line console 0` alatt `login` + `password conpass`-t állít;
+    # a baseline nem deklarálja őket, ezért a resetnek explicit ki kell kapcsolnia.
+    global_cmds = reset["S1"].get("global", [])
+    assert "line console 0" in global_cmds
+    assert "no login" in global_cmds
+    assert "no password" in global_cmds
+    assert "exit" in global_cmds
