@@ -2,7 +2,7 @@
 
 Cisco NetAcad **Switching, Routing and Wireless Essentials (SRWE) v7.0** Modul 10 (LAN Security Concepts) és Modul 11 (Switch Security Configuration) tananyaghoz készült, teljes hallgatói laborcsomag.
 
-A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járja végig a `támadás → megfigyelés → védelem → újratámadás (elhiúsul)` minta szerint. A támadó kliens Python (scapy) szkripteket futtat, a Cisco-konfiguráció YAML-ben van definiálva és netmiko tölti fel az eszközökre.
+A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járja végig a `támadás → megfigyelés → védelem → újratámadás (elhiúsul)` minta szerint. A támadó kliens Python (scapy) szkripteket futtat, a Cisco-konfiguráció YAML-ben van definiálva és netmiko tölti fel az eszközökre. Minden fázis **tiszta baseline-ról** indul (`--prepare N`), így a fázisok nem rontják egymást.
 
 ## Repó-struktúra
 
@@ -13,14 +13,14 @@ A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járj
 | `docs/reflexios-lap.md` | Reflexiós és adatvédelmi lap (MITM / HTTP / HTTPS / DNS / DoH elemzés, GDPR) |
 | `docs/index-es-deploy-checklist.md` | Deployment checklist + oktatói megoldókulcs |
 | `AGENTS.md` | AI-ügynök instrukció a repo gyökerében (reprodukciós instrukció + bővítési roadmap) |
-| `docs/packet-tracer-kompatibilitas.md` | Packet Tracer kompatibilitási mátrix (mi játszható el PT-ben, mi igényel valós IOS-t/emulátort) |
 | `requirements.txt` | Python-függőségek (netmiko, pyyaml, scapy) — `pip install -r requirements.txt` |
 | `inventory.yml` | Eszközleltár (IP, hitelesítés) a `push_config.py`-hoz |
 | `configs/baseline.yml` | Kiinduló (sebezhető) eszközbeállítások |
+| `configs/reset.yml` | Explicit reset (fázisonkénti előkészítéshez, `--prepare`) |
 | `configs/mitigations.yml` | Védelmi beállítások fázisonként (szekciókra bontva) |
 | `push_config.py` | Beállításokat tölt az eszközökre a YAML-ekből (netmiko) |
 | `attacker/` | A 12 támadó szkript (scapy) + `_common.py` — Windows, Linux és macOS ATTACKER gépen is fut (lásd lent) |
-| `verify.py` | Ellenőrző szkript: 28 regex-ellenőrzés + JSON-kimenet. **Nem ad jegyet és nem pontoz** — csak megnézi, hogy minden védelem a helyén van-e (Pipa/Hiba). |
+| `verify.py` | Ellenőrző szkript: 30 regex-ellenőrzés + JSON-kimenet. **Nem ad jegyet és nem pontoz** — csak megnézi, hogy minden védelem a helyén van-e (Pipa/Hiba). |
 
 ## A 12 fázis
 

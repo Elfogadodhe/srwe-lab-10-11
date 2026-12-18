@@ -47,7 +47,14 @@ Ha Linux/macOS-en a `sudo` miatt `ModuleNotFoundError: scapy`-t kapsz, a venv Py
 
 ## Fázis 0 — Alapkonfiguráció (baseline) feltöltése
 
-**Parancs:**
+Minden fázist tiszta kiinduló állapotról indítunk. A fázis előtt futtasd:
+
+```bash
+python push_config.py inventory.yml --prepare <N>   # N = az aktuális fázis száma (1–12)
+```
+
+Ez a parancs: reset → baseline → az 1..N-1 fázisok védelmei (a fázisonkénti egymásra-hatás kizárása). Az első fázishoz (vagy csak a sebezhető alapállapothoz) elég:
+
 ```bash
 python push_config.py inventory.yml configs/baseline.yml
 ```
@@ -405,12 +412,17 @@ _________________________________________________________________________
 
 **Védelem (csak a dhcp-snooping után!):** `python push_config.py inventory.yml configs/mitigations.yml ip-source-guard`
 
+> **Hallgatói feladat (kötelező):** a PC-W statikus IP-t használ (nincs DHCP-bindingja). Ezért a `--prepare 10` és az `ip-source-guard` feltöltésekor a Python szkript **bekéri a PC-W NIC MAC-címét** — ezt neked kell megadnod.
+> Olvasd le a MAC-et: Linux/macOS `ip link show` / `ifconfig`, Windows `ipconfig /all` („Physical Address"), majd írd be, amikor a szkript kéri (pl. `aa:bb:cc:dd:ee:ff`). A szkript ezt statikus source-bindingként állítja be az S2 Fa0/1-re, hogy az `ip verify source` ne dobja el a PC-W jogos forgalmát.
+
 **Ellenőrzés (S1):** `show ip verify source` és `show ip source binding`
 
 | Interfész | Filter-type | Filter-mode | Állapot |
 |---|---|---|---|
 | Fa0/1 | __________ | __________ | _____ |
 | Fa0/3 | __________ | __________ | _____ |
+
+**Ellenőrzés (S2, PC-W statikus binding):** `show ip source binding` és `show ip verify source` — szerepel-e a 172.16.20.10 statikus binding a Fa0/1-en? _____
 
 **Újratámadás + kérdés:** Elfordul-e a hamis forrású csomag? Melyik táblát ellenőrzi a switch hozzá?
 
@@ -492,7 +504,7 @@ _________________________________________________________________________
 python verify.py inventory.yml
 ```
 
-**Eredmények átmásolása** (a `verify.py` 28 ellenőrzést futtat mind a 12 támadás ellen; az alábbi sorok ezek csoportjai):
+**Eredmények átmásolása** (a `verify.py` 30 ellenőrzést futtat mind a 12 támadás ellen; az alábbi sorok ezek csoportjai):
 
 | Ellenőrzés | Várt | Tényleges | OK (I/N) |
 |---|---|---|---|
@@ -506,7 +518,7 @@ python verify.py inventory.yml
 | LLDP TX/RX letiltva user-portokon | Igen | _____ | ___ |
 | ICMP redirect letiltva (R1, VLAN 10 és 20 alinterfész) | Igen | _____ | ___ |
 
-**Átment ellenőrzések:** ___ / 28
+**Átment ellenőrzések:** ___ / 30
 
 **Teljesített fázisok száma:** ___ / 12
 

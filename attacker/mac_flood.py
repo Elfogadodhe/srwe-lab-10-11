@@ -14,9 +14,9 @@ Az interfész első argumentuma opcionális: megadás nélkül a szkript az els�
 nem-loopback interfészt választja (eth0 / en0 / Ethernet).
 """
 import random, sys
-from scapy.all import Ether, IP, UDP, sendp, conf, getmacbyip
+from scapy.all import Ether, IP, UDP, sendp, conf
 
-from _common import pick_iface, ensure_utf8_stdout, ensure_privileges
+from _common import pick_iface, ensure_utf8_stdout, ensure_privileges, gateway_mac
 
 GATEWAY_IP = "172.16.10.1"
 ATTACKER_IP = "172.16.10.66"
@@ -32,7 +32,7 @@ def main():
     iface = pick_iface(sys.argv[1] if len(sys.argv) > 1 else None)
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 10000
     conf.iface = iface
-    dst_mac = sys.argv[3] if len(sys.argv) > 3 else getmacbyip(GATEWAY_IP)
+    dst_mac = sys.argv[3] if len(sys.argv) > 3 else gateway_mac(GATEWAY_IP)
     if not dst_mac:
         print("[HIBA] Nem sikerült feloldani a gateway MAC-ét. Add meg 3. argumentumként: "
               "python mac_flood.py <iface> 10000 <gateway-mac>", file=sys.stderr)

@@ -43,3 +43,95 @@ def test_expect_patterns_are_valid():
 def test_no_duplicate_ids_across_devices():
     pairs = [(check["device"], check["id"]) for check in verify.CHECKS]
     assert len(pairs) == len(set(pairs))
+
+
+def test_check_count_matches_documentation():
+    assert len(verify.CHECKS) == 30
+
+
+SAMPLE_OUTPUTS = {
+    "s1-dhcp-trust-ports": (
+        "Interface        Trusted    Rate limit (pps)\n"
+        "---------        -------    ----------------\n"
+        "FastEthernet0/3  no         5\n"
+        "FastEthernet0/24 yes        unlimited\n"
+        "GigabitEthernet0/1 yes       unlimited\n"
+    ),
+    "s1-dhcp-rate-limit": "FastEthernet0/3  no  5\n",
+    "s1-dai-vlan10": (
+        " Vlan     Configuration    Operation   ACL Match\n"
+        " ----     -------------    ---------   ---------\n"
+        "   10     Enabled           Active      Deny\n"
+    ),
+    "s1-unused-ports-down": "\n".join(
+        f"Fa0/{n}  disabled  a-1000  unknown  --" for n in range(4, 24)
+    ),
+    "s1-trunk-pruned": "Port        Vlans allowed on trunk\nFa0/24      10,20,99\n",
+    "s2-source-binding": (
+        "MacAddress       IpAddress       Lease(sec)  Type           VLAN  Interface\n"
+        "---------------- --------------- ----------  -------------  ----  ---------\n"
+        "aabb.ccdd.eeff   172.16.20.10    infinite    static         20    FastEthernet0/1\n"
+    ),
+}
+
+
+def test_regexes_match_real_ios_samples():
+    by_id = {check["id"]: check for check in verify.CHECKS}
+    for check_id, output in SAMPLE_OUTPUTS.items():
+        assert verify._failed_patterns(output, by_id[check_id]["expect"]) == [], check_id
+
+
+def test_regexes_reject_wrong_values():
+    by_id = {check["id"]: check for check in verify.CHECKS}
+    # trust helyett untrusted
+    assert verify._failed_patterns(
+        "GigabitEthernet0/1 no unlimited\n",
+        by_id["s1-dhcp-trust-ports"]["expect"],
+    )
+    # rate limit 'unlimited' nem elfogadható
+    assert verify._failed_patterns(
+        "FastEthernet0/3 no unlimited\n",
+        by_id["s1-dhcp-rate-limit"]["expect"],
+    )
+    # nem pruningolt natív VLAN-lista nem elfogadható
+    assert verify._failed_patterns(
+        "Fa0/24 1,10,20,99\n",
+        by_id["s1-trunk-pruned"]["expect"],
+    )
+
+
+class _FakeConn:
+    def __init__(self, outputs):
+        self.outputs = iter(outputs)
+        self.commands = []
+
+    def send_command(self, command, **_kwargs):
+        self.commands.append(command)
+        return next(self.outputs)
+
+
+def test_run_check_falls_back_on_invalid_input():
+    check = {
+        "id": "sticky",
+        "cmd": "show port-security interface fa0/1",
+        "expect": [(r"Sticky MAC Addresses\s*:\s*[1-9]", True)],
+        "alt_cmd": "show running-config | include sticky",
+        "alt_expect": [(r"switchport port-security mac-address sticky", True)],
+    }
+    conn = _FakeConn([
+        "% Invalid input detected at '^' marker.",
+        "switchport port-security mac-address sticky",
+    ])
+    passed, details, _output = verify.run_check(conn, check)
+    assert passed is True
+    assert details == "OK (alt)"
+    assert conn.commands == [check["cmd"], check["alt_cmd"]]
+
+
+def test_run_check_reports_missing_pattern():
+    conn = _FakeConn(["Port Security : Disabled"])
+    passed, details, _output = verify.run_check(conn, {
+        "id": "x", "cmd": "show port-security", "expect": [(r"Enabled", True)],
+    })
+    assert passed is False
+    assert "HIÁNYZIK" in details

@@ -1,0 +1,101 @@
+# ------------------------------------------------------------------
+# Explicit fázis-előkészítő reset: a mitigations.yml ÁLTAL BEÁLLÍTOTT
+# védelek kikapcsolása + dinamikus állapotok tisztítása.
+# A push_config.py --prepare N ezt tölti fel elsőként, majd a baseline-t
+# és az 1..N-1. fázis védelmeit. A {pc_w_mac} értékét a pusher csak a 10.
+# fázistól (amikor a statikus binding már releváns) kérdezi be.
+# ------------------------------------------------------------------
+S1:
+  global:
+    - no ip dhcp snooping
+    - no ip arp inspection vlan 10
+    - no spanning-tree vlan 10 root primary
+    - cdp run
+    - ip http server
+    - line vty 0 4
+    - transport input telnet ssh
+    - exit
+  interfaces:
+    GigabitEthernet0/1:
+      - no ip dhcp snooping trust
+      - no ip arp inspection trust
+      - no switchport nonegotiate
+    FastEthernet0/1:
+      - no switchport port-security
+      - no ip verify source
+      - no ip arp inspection limit rate 15
+      - no spanning-tree bpduguard enable
+      - no switchport nonegotiate
+      - lldp transmit
+      - lldp receive
+      - no shutdown
+    FastEthernet0/3:
+      - no switchport port-security
+      - no switchport port-security maximum 1
+      - no ip verify source
+      - no ip dhcp snooping limit rate 5
+      - no ip arp inspection limit rate 15
+      - no spanning-tree bpduguard enable
+      - no spanning-tree guard root
+      - no switchport nonegotiate
+      - lldp transmit
+      - lldp receive
+      - no shutdown
+    FastEthernet0/24:
+      - no ip dhcp snooping trust
+      - no ip arp inspection trust
+      - no switchport nonegotiate
+      - switchport trunk native vlan 1
+      - switchport trunk allowed vlan 1,10,20,99
+    range Fa0/4 - 23:
+      - no shutdown
+      - switchport access vlan 1
+  post:
+    - clear mac address-table dynamic
+    - clear ip dhcp snooping binding
+    - clear ip arp inspection statistics
+    - clear spanning-tree detected-protocols
+
+S2:
+  global:
+    - no ip dhcp snooping
+    - no ip arp inspection vlan 10
+    - no spanning-tree vlan 10 root secondary
+    - cdp run
+    - no ip source binding {pc_w_mac} vlan 20 172.16.20.10 interface FastEthernet0/1
+    - line vty 0 4
+    - transport input telnet ssh
+    - exit
+  interfaces:
+    FastEthernet0/1:
+      - no switchport port-security
+      - no ip verify source
+      - no spanning-tree bpduguard enable
+      - no switchport nonegotiate
+      - lldp transmit
+      - lldp receive
+    FastEthernet0/24:
+      - no ip dhcp snooping trust
+      - no ip arp inspection trust
+      - no switchport nonegotiate
+      - switchport trunk native vlan 1
+      - switchport trunk allowed vlan 1,10,20,99
+    range Fa0/2 - 23:
+      - no shutdown
+      - switchport access vlan 1
+  post:
+    - clear mac address-table dynamic
+    - clear ip dhcp snooping binding
+    - clear ip arp inspection statistics
+    - clear spanning-tree detected-protocols
+
+R1:
+  interfaces:
+    GigabitEthernet0/1.10:
+      - ip redirects
+    GigabitEthernet0/1.20:
+      - ip redirects
+    GigabitEthernet0/1.99:
+      - ip redirects
+  post:
+    - clear ip dhcp binding *

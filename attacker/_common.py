@@ -79,3 +79,18 @@ def sniff_forever(*args, **kwargs):
     kwargs.setdefault("timeout", 1)
     while True:
         sniff(*args, **kwargs)
+
+
+def sniff_for(duration, *args, **kwargs):
+    """Korlátos ideig tartó, mégis 1 mp-es ciklusokból álló sniff.
+
+    A sima sniff(timeout=N) Windowson kevésbé megbízhatóan szakítható Ctrl+C-vel;
+    ez a változat megtartja az időkorlátot és a platformfüggetlen megszakítást.
+    """
+    import time
+
+    kwargs.setdefault("store", 0)
+    kwargs.setdefault("timeout", 1)
+    deadline = time.monotonic() + duration
+    while time.monotonic() < deadline:
+        sniff(*args, **kwargs)

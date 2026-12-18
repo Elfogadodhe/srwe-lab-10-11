@@ -94,6 +94,18 @@ S2:
 R1:
   global:
     - hostname R1
+    # Az R1-nek is önellátónak kell lennie: SSH/Telnet elérhetőség friss
+    # eszközön is, kézi konzol-blokk nélkül (lásd a verify.py R1-checkjeit).
+    - ip domain-name lab.local
+    - crypto key generate rsa modulus 1024
+    - enable secret cisco123
+    - username admin privilege 15 secret cisco123
+    - line vty 0 4
+    - transport input telnet ssh
+    - password ciscotelnet
+    - login local
+    - exec-timeout 5 0
+    - exit
     # Router-on-a-stick: R1 egyetlen trunk-kapcsolaton (Gi0/1) éri el az összes VLAN-t.
     # A VLAN 99 (menedzsment) átjárója a Gi0/1.99 .254-en — ez a switchek default-gateway-e.
     - interface GigabitEthernet0/1

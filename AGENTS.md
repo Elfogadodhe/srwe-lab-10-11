@@ -1,6 +1,6 @@
 # AGENTS.md — AI-instrukció: SRWE M10–11 Laborfeladat Automatizált Előállítása
 
-*Dokumentum-verzió: v3.7 | Utolsó frissítés: 2026-12-17*
+*Dokumentum-verzió: v3.8 | Utolsó frissítés: 2026-12-18*
 
 ## RÉSZ 0 — KIEGÉSZÍTŐ TÁMADÁSI JAVASLATOK (bővítési roadmap)
 
@@ -48,7 +48,7 @@ A támadó 255-ös prioritású HSRP Hello-kat küld a virtuális IP-re, átvesz
 ```python
 #!/usr/bin/env python3
 """HSRP takeover: maximális (255) prioritású Hello-val átveszi az Active gateway-t.
-Futtatás: sudo python hsrp_hijack.py <IFACE> 172.16.10.1 172.16.10.254
+Futtatás: sudo python hsrp_hijack.py <IFACE> 172.16.10.1 172.16.10.66
     <IFACE> = eth0 (Linux) / en0 (macOS) / Ethernet (Windows; Npcap + emelt PowerShell)
     argv1=iface, argv2=virtuális IP (VIP), argv3=támadó valós IP
 """
@@ -194,7 +194,7 @@ Feladat: Készíts egy teljes hallgatói laboranyag-csomagot a Cisco NetAcad
 Security Concepts) és Modul 11 (Switch Security Configuration) tananyaghoz.
 
 Követelmények:
-- FIZIKAI eszközök (2× Cisco switch, 1× router, 3× PC: Linux / macOS / Windows)
+- FIZIKAI eszközök (2× Cisco switch, 1× router, 4× PC/gép: PC-A admin, PC-V, PC-W, ATTACKER — Linux / macOS / Windows)
 - A TÁMADÓ kliens PYTHON kódot futtat (scapy), nem kész eszközöket
 - A CISCO konfiguráció YAML-fájlban van definiálva, és Python (netmiko)
   tölti fel az eszközökre
@@ -227,33 +227,40 @@ Követelmények:
 
 ```
 srwe-lab/
-├── inventory.yml          (S1, S2, R1 — hálózati paraméterek)
-├── configs/baseline.yml   (VÉDTelen, de elérhető állapot; ssh+TELNET, cdp be, ip redirects be)
+├── inventory.yml           (S1, S2, R1 — hálózati paraméterek)
+├── configs/baseline.yml    (VÉDTelen, de elérhető állapot; ssh+TELNET, cdp be, ip redirects be)
+├── configs/reset.yml       (explicit reset — fázisonkénti előkészítéshez)
 ├── configs/mitigations.yml (10 szekció, post-show-parancsokkal)
-├── push_config.py         (netmiko YAML→Cisco pusher)
-├── verify.py              (28 regex-ellenőrzés, Pipa/Hiba, JSON-kimenet — nem ad jegyet és nem pontoz)
-├── attacker/*.py          (12 scapy szkript, mindegyik root-ként fut)
-├── feladatlap.md          (hallgatói munkalap, 12 fázis kitöltendő)
-└── reflexios_lap.md       (protokoll/adatvédelmi reflexió, rubrikával)
+├── push_config.py          (netmiko YAML→Cisco pusher; --prepare N + interaktív MAC-kérdés)
+├── verify.py               (30 regex-ellenőrzés, Pipa/Hiba, JSON-kimenet — nem ad jegyet és nem pontoz)
+├── attacker/*.py           (12 scapy szkript + _common.py, mindegyik root/Admin joggal fut)
+├── docs/srwe-labor-konyv.md        (összevont, lépésről lépésre könyv)
+├── docs/hallgatoi-feladatlap.md    (hallgatói munkalap, 12 fázis kitöltendő)
+├── docs/reflexios-lap.md           (protokoll/adatvédelmi reflexió, rubrikával)
+└── docs/index-es-deploy-checklist.md (oktatói telepítési és deployment checklist)
 ```
 
 ### 1.4 Technikai kötöttségek
 
 - **Attacker szkriptek:** scapy, platformfüggetlen jogosultság- és interfészkezelés (`attacker/_common.py`: `pick_iface`, `mac_of`, `ip_of`, `ensure_privileges`), véletlenszerű MAC-generálás, `[...] hogyan kell meghívni` docstringgel mindhárom OS-re
 - **Pusher:** netmiko `ConnectHandler`, `send_config_set`, `save_config`; az `interface`/`interface range` kulcsok felismerése; **nem szúr be automatikus `exit`-et** — a YAML-szekcióknak explicit `exit`-et kell tartalmazniuk
-- **Verify:** show-parancs kimenet ellenőrzése reguláris kifejezésekkel; pozitív (KELL) és negatív (NEM SZABAD) minták; `--verbose`, `--json`, `--only` opciók; Pipa/Hiba kimenet + exit kód (0, ha minden átment) — **nem ad jegyet és nem pontoz**
+- **Fázisonkénti reset:** `python push_config.py inventory.yml --prepare N` = `reset.yml` → `baseline.yml` → az `1..N-1` fázisok védelmei. A `reset.yml` minden mitigationt kikapcsol és megtisztítja a dinamikus táblákat; így pl. a 7. fázis nem kapcsolja ki előre a 8. fázis CDP-felderítését.
+- **Interaktív MAC:** a PC-W statikus IP-je miatt az `ip-source-guard` szekció `{pc_w_mac}` placeholdert használ. A `push_config.py` ezt **kötelezően a hallgatótól kérdezi be** (normalizálja IOS `aabb.ccdd.eeff` alakra), legfeljebb 3 próbálkozással. Nincs külön MAC-fájl, nincs extra CLI-kapcsoló és nincs inventory-mező; nem-TTY esetén egyértelmű hiba.
+- **Verify:** show-parancs kimenet ellenőrzése reguláris kifejezésekkel; pozitív (KELL) és negatív (NEM SZABAD) minták; `--verbose`, `--json`, `--only` opciók; Pipa/Hiba kimenet + exit kód (0, ha minden átment) — **nem ad jegyet és nem pontoz**. A 30 ellenőrzés között R1 `Gi0/1.99` redirect, S1/S2 IPSG és a PC-W statikus source-binding is szerepel.
 - **Baseline követelmény:** sebezhető (nincs egy védelem sem), DE elérhető (SSH+Telnet menedzsmenten, CDP fut, `ip redirects` bekapcsolva)
 - **Reflexiós lap követelménye:** MITM-elemzés HTTP/HTTPS(SNI, stripping, rogue CA)/DNS(DNSSEC vs DoH/DoT)/SNMP/NTP és más protokollok felett; GDPR-elvpárosítás; dilemmakérdések (TLS-interceptió, DoH-központosítás)
 
 ---
 
-*Dokumentum-verzió: v3.7 | Utolsó frissítés: 2026-12-17*
+*Dokumentum-verzió: v3.8 | Utolsó frissítés: 2026-12-18*
 
 ---
 
 ## VÁLTOZÁSNAPLÓ
 
 > Munkamenetre vonatkozó változásnapló. Minden módosítás timestamp-pel (ÉÉÉÉ-HH-NN).
+
+> - **2026-12-18 (v3.8):** **Labor-stabilitás és hitelesség.** (1) Fázisonkénti előkészítés: `configs/reset.yml` + `push_config.py --prepare N` (reset → baseline → 1..N-1 védelem), így a fázisok nem rontják egymást — a CDP-t most a 8. fázis `hardening` szekciója kapcsolja ki, nem a 7. fázis. (2) A PC-W statikus IP-jéhez az `ip-source-guard` statikus source-bindingot kap; a MAC-címet a `push_config.py` **interaktívan, kötelezően bekéri** (nincs külön fájl/CLI-argumentum/inventory-mező), és IOS formátumra normalizálja. (3) R1 baseline önellátó SSH/Telnet-elérhetőséget kap. (4) `verify.py`: 30 ellenőrzés (új: R1 `Gi0/1.99` redirect, S2 IPSG, S2 statikus binding), valós IOS-kimenetekre igazított regexek és `alt_cmd` fallback. (5) Attacker javítások: LLDP TLV-keretezés, 35 bájt STP BPDU, ARP-feloldási hibakezelés, `0.0.0.0` ellenőrzés, Windows-barát `sniff_for`. (6) Packet Tracer kompatibilitási tartalom törölve (GNS3/EVE-NG/CML említések megmaradtak). Tesztek bővítve; a könyv beágyazott másolatai szinkronban vannak. Instrukció v3.8-ra frissítve.
 
 > - **2026-12-17 (v3.7):** **Az instrukciós dokumentum `AGENTS.md`-re került a repo gyökerébe.** A korábbi `docs/AI-instrukcio.md` átkerült a gyökérbe és átneveződött szabványos AI-ügynök-instrukciós névre (`git mv`, így a története megmaradt). Frissítve minden hivatkozás: `README.md` (repó-struktúra táblázat + bővítési roadmap) és `docs/srwe-labor-konyv.md` (28. fejezet). A régi v2.6-os bejegyzésben szereplő `AI-instrukcio.md` név történelmi tény maradt; a jelenlegi elérési út mindenütt `AGENTS.md`. Instrukció v3.7-re frissítve.
 
@@ -262,9 +269,9 @@ srwe-lab/
 
 > - **2026-11-24 (v3.4):** **vty vonalak: `login` → `login local` (S1, S2 baseline).** Ok: `login` (line-jelszó) mellett az SSH a line-password-öt ellenőrzi, nem a `username`-adatbázist — így a netmiko `admin`/`cisco123` belépése nem érvényesülne. `login local`-al a vty-n a `username admin privilege 15 secret cisco123` adatbázis szolgálja ki az SSH-t ÉS a telnetet is. A `password ciscotelnet` sor a vty-ban megmarad, de `login local` mellett inaktív (funkciója: a 8. fázis `service password-encryption` demójában a `show run` mutatja az encryptált line-password-öt). Frissítve: `configs/baseline.yml` (S1+S2 vty szekció), konyv beágyazott baseline-másolatok, deploy-checklist VTY-elvárás blokk. A konyv 20.1 kézi konzol-blokkjai már `login local`-t tartalmaztak; a mitigations `hardening` szekció szintén `login local`-t használ — konzisztens a teljes lánc. A 8. fázis telnet-demója változatlanul játszható: a telnet most username-t is kér (a gyengeség maga a plaintext protokoll, nem a jelszó-mechanizmus).
 
-> - **2026-11-24 (v3.3):** **`enable secret cisco123` hozzáadva a baseline-hoz (S1, S2).** Ok: a vty line-okon `password ciscotelnet` + `login` van, így telnetes belépéskor a laborzó user EXEC (`>`) szintjén ragad, és az `enable` parancs nincs hova vigye — a további fázisok pushja elakad. Fix: `enable secret cisco123` bekerült S1 és S2 global szekciójába (a `username` sor elé), a konyv 20.1 kézi konzol-blokkjaiba, a beágyazott baseline-másolatokba és a deploy-checklist 1.2 VTY-ELVÁRÁS blokjába. Így telnet ÉS ssh egyaránt használható a labor bármely pontján, bármely fázis push-olható. Az R1 (törölt eszköz) szekciója változatlan. Megjegyzés: a secret az inventory.yml `secret: cisco123` mezejével egyezik — a netmiko `enable()` is működik.
+> - **2026-11-24 (v3.3):** **`enable secret cisco123` hozzáadva a baseline-hoz (S1, S2).** Ok: a vty line-okon `password ciscotelnet` + `login` van, így telnetes belépéskor a laborzó user EXEC (`>`) szintjén ragad, és az `enable` parancs nincs hova vigye — a további fázisok pushja elakad. Fix: `enable secret cisco123` bekerült S1 és S2 global szekciójába (a `username` sor elé), a konyv 20.1 kézi konzol-blokkjaiba, a beágyazott baseline-másolatokba és a deploy-checklist 1.2 VTY-ELVÁRÁS blokjába. Így telnet ÉS ssh egyaránt használható a labor bármely pontján, bármely fázis push-olható. Az R1 szekciója változatlan (a korábbi `Gi0/0` interfész volt törölve; az R1 aktív router). Megjegyzés: a secret az inventory.yml `secret: cisco123` mezejével egyezik — a netmiko `enable()` is működik.
 
-- **2026-11-24 (v3.2):** **9. fázis dokumentációs kiegészítés.** A `docs/srwe-labor-konyv.md` 9. fázis szakaszába szerkesztői megjegyzés került: a NATIVE_BLACKHOLE (VLAN 999) védelem mellett leírásra került a `vlan dot1q tag native` alternatíva, a két technika előnyeinek/hátrányainak és platform-támogatottságának (valós IOS vs. Packet Tracer) összehasonlításával. A konfiguráció nem változott: a native-vlan-hardening szekció továbbra is a 999-es BLACKHOLE-módszert pusholja, a menedzsment VLAN 99 marad (10.0.99.0/8). Az `0ebbf91` (10.0.0.0/8 mgmt) módosítás revertálva (ee972ad), a végső címzés a v3.1-es terv szerint érvényes. Instrukció v3.2-re frissítve.
+- **2026-11-24 (v3.2):** **9. fázis dokumentációs kiegészítés.** A `docs/srwe-labor-konyv.md` 9. fázis szakaszába szerkesztői megjegyzés került: a NATIVE_BLACKHOLE (VLAN 999) védelem mellett leírásra került a `vlan dot1q tag native` alternatíva, a két technika előnyeinek/hátrányainak és platform-támogatottságának (valós IOS vs. emulátorok) összehasonlításával. A konfiguráció nem változott: a native-vlan-hardening szekció továbbra is a 999-es BLACKHOLE-módszert pusholja, a menedzsment VLAN 99 marad (10.0.99.0/8). Az `0ebbf91` (10.0.0.0/8 mgmt) módosítás revertálva (ee972ad), a végső címzés a v3.1-es terv szerint érvényes. Instrukció v3.2-re frissítve.
 
 - **2026-11-19 (v3.1):** **Címzési terv átdolgozva — vegyes címzés.** A VLAN 99 (menedzsment) /8-as címzése marad a könnyű konfigurációért (`10.0.99.0/8`, PC-A címe változatlan); a VLAN 10 és VLAN 20 user alhálózatai a `172.16.0.0/12` tartomány /24-es alhálózataira térnek át. Új címzés: VLAN 10 = `172.16.10.0/24` (GW `172.16.10.1`, PC-V DHCP `.11`–`.254`, ATTACKER statikus `.66`), VLAN 20 = `172.16.20.0/24` (GW `172.16.20.1`, PC-W `.10`). Frissítve: `configs/baseline.yml` (Gi0/1.10/.20 IP + DHCP-pool), `inventory.yml` (`user_subnet`, `legit_gateway`, `legit_dhcp`), mind a 7 érintett `attacker/` szkript alapértéke és példaparancsa (arp_spoof, icmp_redirect, ip_spoof, mac_flood, mac_spoof, rogue_dhcp, vlan_double_tag), a könyv §12 Mermaid-ábrája + IP-táblázatai + DHCP-megjegyzése + beágyazott szkript-másolatai, a hallgatói feladatlap támadási parancsai és a deploy-checklist. A SSH-fix és a verify.py (IP-semleges regexek) nem változott. Instrukció v3.1-re frissítve.
 

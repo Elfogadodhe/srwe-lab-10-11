@@ -14,6 +14,9 @@ from _common import pick_iface, ensure_utf8_stdout, ensure_privileges
 
 def get_mac(ip, iface):
     ans, _ = arping(ip, iface=iface, verbose=0)
+    if not ans:
+        raise ValueError(f"Nem sikerült feloldani a(z) {ip} MAC-címét — "
+                         f"ellenőrizd az interfészt és a VLAN-t.")
     return ans[0][1].src
 
 
@@ -29,7 +32,11 @@ def main():
               file=sys.stderr)
         sys.exit(1)
     conf.iface = iface
-    vmac, gmac = get_mac(victim, iface), get_mac(gateway, iface)
+    try:
+        vmac, gmac = get_mac(victim, iface), get_mac(gateway, iface)
+    except ValueError as e:
+        print(f"[HIBA] {e}", file=sys.stderr)
+        sys.exit(1)
     print(f"[*] áldozat {victim} @ {vmac} | gw {gateway} @ {gmac}")
     try:
         while True:

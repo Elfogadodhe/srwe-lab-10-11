@@ -10,7 +10,7 @@
 | 1 | **Összevont labor könyv** (teljes labor egy könyvben, 12 támadás + védelem) | Oktató, hallgató | `docs/srwe-labor-konyv.md` |
 | 2 | **Hallgatói feladatlap** (12 fázis kitöltendő) | Hallgató | `docs/hallgatoi-feladatlap.md` |
 | 3 | **Reflexiós és adatvédelmi lap** (MITM/HTTP/HTTPS/DNS elemzés) | Hallgató | `docs/reflexios-lap.md` |
-| 4 | **verify.py** (28 ellenőrzés, Pipa/Hiba — nem ad jegyet) | Oktató, hallgató | `verify.py` (repó gyökér) |
+| 4 | **verify.py** (30 ellenőrzés, Pipa/Hiba — nem ad jegyet) | Oktató, hallgató | `verify.py` (repó gyökér) |
 | 5 | **Baseline** (Telnet nyitva, sebezhető állapot) | Oktató | `configs/baseline.yml` |
 | 6 | **Deployment checklist + oktatói útmutató** (ez a fájl) | Oktató | **Ebben a fájlban** |
 
@@ -42,6 +42,7 @@ Az interfészargumentum opcionális: a szkript az első nem-loopback kártyát v
 Már a repóban vannak, a helyükön:
 - `inventory.yml`
 - `configs/baseline.yml`
+- `configs/reset.yml`
 - `configs/mitigations.yml`
 - `push_config.py`
 - `attacker/` mappa 12 scriptje (mac_flood.py, mac_spoof.py, dhcp_starve.py, rogue_dhcp.py, arp_spoof.py, stp_takeover.py, vlan_hop_recon.py, cdp_telnet_recon.py, vlan_double_tag.py, ip_spoof.py, lldp_recon.py, icmp_redirect.py)
@@ -132,9 +133,9 @@ ssh admin@10.0.99.1
 | Hiba | Ok | Megoldás |
 |---|---|---|
 | **`UnicodeDecodeError: 'charmap' codec can't decode ...`** (főleg Windows, magyar locale) | A YAML/JSON fájlok UTF-8 kódolásúak és tartalmaznak ékezetes karaktereket, de a Python `open()` locale-alapú kódolást használt | **Javítva:** a `push_config.py` és a `verify.py` explicit `encoding="utf-8"`-fel nyitja a fájlokat. Frissítsd a szkripteket. **Ne állítsd át a fájlt Latin-1/cp1250-re!** A repo egységesen UTF-8 (`.editorconfig`, `.gitattributes`, `tests/test_encoding.py`). Régi verzióhoz: `set PYTHONUTF8=1` (CMD) / `$env:PYTHONUTF8=1` (PowerShell) / `export PYTHONUTF8=1` |
-| **`push_config.py` nem csatlakozik SSH-n** | Baseline-ban nincs SSH kulcs generálva | Futtasd: `crypto key generate rsa modulus 1024` manuálisan |
+| **`push_config.py` nem csatlakozik SSH-n** | Az eszközön nincs érvényes RSA-kulcs (a baseline nem lett feltöltve, vagy a kulcsgenerálás megszakadt) | Töltsd fel újra a baseline-t: `python push_config.py inventory.yml configs/baseline.yml` (a baseline mindhárom eszközön generál RSA-kulcsot). Ha így is hiányzik, a konzolon: `crypto key generate rsa modulus 1024` |
 | **`Incompatible ssh peer (no acceptable kex algorithm)`** | Az R1 IOS-a csak SHA-1 kex-et ajánl; a paramiko ≥5.x már nem támogatja | Maradj a `requirements.txt`-ben rögzített `paramiko>=3.5,<5` verziónál. Rendszer-ssh-hoz add hozzá a `~/.ssh/config`-hoz a README „SSH kompatibilitás" szakaszában lévő blokkot |
-| **Telnet próba nem működik** | Baseline VTY még SSH-only | **Javítsd** a baseline-t a `transport input telnet ssh` sorral |
+| **Telnet próba nem működik** | A baseline `transport input telnet ssh`-t állít be; ha a 8. fázis `hardening` szekciója már fel van töltve, a VTY szándékosan SSH-only. Egyéb esetben régi konfig fut az eszközön. | Baseline alatt töltsd fel újra: `python push_config.py inventory.yml configs/baseline.yml`, majd `show running-config | section line vty`. A 8. fázis után a Telnet letiltása **várt viselkedés** — SSH-t használj. |
 | **IP Source Guard minden forgalmat blokkol** | DHCP snooping még nincs bekapcsolva | Pusheld előbb a `dhcp-snooping` szekciót |
 | **DAI statistics 0 dropped** | ARP forgalom nincs szimulálva | Futass `arp_spoof.py`-t újra a támadó gépen |
 | **`verify.py` hibát jelez LLDP-nél** | Platformspecifikus LLDP szintaxis | Írj át a `no lldp transmit/receive` parancsokra |
@@ -159,8 +160,8 @@ ssh admin@10.0.99.1
 
 ### 4.1 Labor előkészítés (2–3 órával előtte)
 
-- [ ] Fizikai eszközök összeállítása (2× switch, 1× router, 3× PC)
-- [ ] Topológia bekötve (S1–S2 trunk, PC-V, PC-A, ATTACKER)
+- [ ] Fizikai eszközök összeállítása (2× switch, 1× router, 4× PC/gép: PC-A admin, PC-V, PC-W, ATTACKER)
+- [ ] Topológia bekötve (S1–S2 trunk, PC-V, PC-W, PC-A, ATTACKER)
 - [ ] R1-en DHCP pool konfigurálva (VLAN 10, 172.16.10.0/24)
 - [ ] PC-A (admin) IP-cím: 10.0.99.10/8, SSH elérhető
 - [ ] ATTACKER (Linux / macOS / Windows) rendszergazda/root jog + scapy; Windowson Npcap, macOS-en libpcap
@@ -169,7 +170,8 @@ ssh admin@10.0.99.1
 
 ### 4.2 Labor előtt 15 perc (hallgatók érkezése előtt)
 
-- [ ] Baseline visszaállítása (ha előző csoport használta)
+- [ ] Fázisonkénti reset elérhető (`python push_config.py inventory.yml --prepare 1 --dry-run`), baseline tiszta
+- [ ] A 10. fázishoz a PC-W MAC-címét **a hallgató adja meg** a push közben (oktató ne töltse ki előre)
 - [ ] SSH kulcsok frissítése (ha szükséges)
 - [ ] `clear mac address-table dynamic` (S1, S2)
 - [ ] `clear ip dhcp snooping binding` (S1)

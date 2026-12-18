@@ -28,3 +28,8 @@ def baseline() -> dict:
 @pytest.fixture(scope="session")
 def mitigations() -> dict:
     return yaml.safe_load((ROOT / "configs" / "mitigations.yml").read_text(encoding="utf-8"))
+
+
+@pytest.fixture(scope="session")
+def reset() -> dict:
+    return yaml.safe_load((ROOT / "configs" / "reset.yml").read_text(encoding="utf-8"))

@@ -108,3 +108,58 @@ def test_s1_router_uplink_is_trunk_in_baseline(baseline):
     interfaces = baseline["S1"]["interfaces"]
     assert "GigabitEthernet0/1" in interfaces
     assert "switchport mode trunk" in interfaces["GigabitEthernet0/1"]
+
+
+# A mitigation-parancs -> reset-parancs párosítás. A teljes kikapcsolás
+# facilitja, hogy a fázisok egymásra ne hatsanak; a config-értékeket
+# visszaállító sorok (pl. 'switchport access vlan 1') nem tartoznak ide.
+RESET_PAIRS = {
+    "ip verify source": "no ip verify source",
+    "ip source binding": "no ip source binding",
+    "ip dhcp snooping trust": "no ip dhcp snooping trust",
+    "ip arp inspection trust": "no ip arp inspection trust",
+    "ip dhcp snooping": "no ip dhcp snooping",
+    "ip arp inspection vlan": "no ip arp inspection vlan",
+    "spanning-tree vlan": "no spanning-tree vlan",
+    "spanning-tree bpduguard enable": "no spanning-tree bpduguard enable",
+    "spanning-tree guard root": "no spanning-tree guard root",
+    "switchport port-security": "no switchport port-security",
+    "switchport nonegotiate": "no switchport nonegotiate",
+    "no cdp run": "cdp run",
+    "no ip http server": "ip http server",
+    "no ip redirects": "ip redirects",
+    "no lldp transmit": "lldp transmit",
+    "no lldp receive": "lldp receive",
+    "transport input ssh": "transport input telnet ssh",
+}
+
+
+def test_reset_devices_and_structure(reset, inventory):
+    assert set(reset) == set(inventory["devices"])
+    for device_name, cfg in reset.items():
+        assert pc.is_device_cfg(cfg), device_name
+        assert set(cfg) <= pc.CONFIG_KEYS, device_name
+
+
+def test_reset_negates_all_security_mitigations(mitigations, reset):
+    missing = []
+    for section_name, section in mitigations.items():
+        for device_name, cfg in section.items():
+            reset_cmds = _commands(reset[device_name])
+            for cmd in _commands(cfg):
+                for mitigation, expected in RESET_PAIRS.items():
+                    if cmd.strip().startswith(mitigation):
+                        if not any(c.strip().startswith(expected) for c in reset_cmds):
+                            missing.append(
+                                f"{section_name}/{device_name}: {cmd!r} -> {expected!r}"
+                            )
+                        break
+    assert not missing, "A reset nem szimmetrikus:\n" + "\n".join(missing)
+
+
+def test_reset_clears_dynamic_tables(reset):
+    for device_name in ("S1", "S2"):
+        post = reset[device_name].get("post", [])
+        assert any("clear mac address-table" in cmd for cmd in post), device_name
+        assert any("clear ip dhcp snooping binding" in cmd for cmd in post), device_name
+        assert any("clear ip arp inspection" in cmd for cmd in post), device_name

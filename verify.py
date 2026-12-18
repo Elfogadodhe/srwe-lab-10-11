@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """verify.py — Automatizált védelem-ellenőrző a SRWE 10–11 laborhoz.
 
-28 ellenőrzés mind a 12 támadás ellen. A szkript csak leellenőrzi, hogy minden védelmi beállítás a helyén van-e,
+30 ellenőrzés mind a 12 támadás ellen. A szkript csak leellenőrzi, hogy minden védelmi beállítás a helyén van-e,
 és felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba).
 
 Használat:
@@ -69,6 +69,9 @@ CHECKS = [
             (r"Port Security\s*:\s*Enabled", True),
             (r"Sticky MAC Addresses\s*:\s*[1-9]", True),
         ],
+        # Forgalom nélkül a sticky számláló 0 — ilyenkor a running-config a bizonyíték.
+        "alt_cmd": "show running-config | include sticky",
+        "alt_expect": [(r"switchport port-security mac-address sticky", True)],
         "attack": "2. MAC spoofing",
     },
     {
@@ -96,14 +99,17 @@ CHECKS = [
         "id": "s1-dhcp-trust-ports",
         "device": "S1",
         "cmd": "show ip dhcp snooping",
-        "expect": [(r"Gi0/1\s+trust", True), (r"Fa0/24\s+trust", True)],
+        # A Trusted oszlop értéke 'yes'/'no', a interfésznév teljes alakban szerepel.
+        "expect": [(r"GigabitEthernet0/1\s+yes", True),
+                   (r"FastEthernet0/24\s+yes", True)],
         "attack": "4. DHCP spoofing",
     },
     {
         "id": "s1-dhcp-rate-limit",
         "device": "S1",
         "cmd": "show ip dhcp snooping",
-        "expect": [(r"Fa0/3\s+\S+\s+\d+", True)],  # rate limit, nem 'unlimited'
+        # rate limit: számérték kell, 'unlimited' nem elfogadható
+        "expect": [(r"FastEthernet0/3\s+(?:yes|no)\s+\d+", True)],
         "attack": "3. DHCP starvation",
     },
     {
@@ -112,7 +118,7 @@ CHECKS = [
         "cmd": "show ip dhcp snooping",
         "expect": [
             (r"Switch DHCP snooping is Enabled", True),
-            (r"Fa0/24\s+trust", True),
+            (r"FastEthernet0/24\s+yes", True),
         ],
         "attack": "3-4. DHCP starvation / spoofing",
     },
@@ -121,14 +127,15 @@ CHECKS = [
         "id": "s1-dai-vlan10",
         "device": "S1",
         "cmd": "show ip arp inspection vlan 10",
-        "expect": [(r"^\s*10\s+Yes", True)],
+        "expect": [(r"^\s*10\s+Enabled\s+Active", True)],
         "attack": "5. ARP poisoning",
     },
     {
         "id": "s1-dai-trust",
         "device": "S1",
         "cmd": "show ip arp inspection",
-        "expect": [(r"Fa0/24\s+Trust", True), (r"Gi0/1\s+Trust", True)],
+        "expect": [(r"FastEthernet0/24\s+Trust", True),
+                   (r"GigabitEthernet0/1\s+Trust", True)],
         "attack": "5. ARP poisoning",
     },
     {
@@ -142,8 +149,10 @@ CHECKS = [
     {
         "id": "s1-bpduguard",
         "device": "S1",
-        "cmd": "show spanning-tree summary totals",
-        "expect": [(r"Portfast", True), (r"BPDU Guard", True)],
+        # A 'PortFast BPDU Guard Default is disabled' sor miatt a summary
+        # hamis pozitívot ad — a portonkénti config a megbízható forrás.
+        "cmd": "show running-config | include bpduguard",
+        "expect": [(r"spanning-tree bpduguard enable", True)],
         "attack": "6. STP manipuláció",
     },
     {
@@ -169,8 +178,11 @@ CHECKS = [
     {
         "id": "s1-unused-ports-down",
         "device": "S1",
-        "cmd": "show interfaces status | include Fa0/(4|5|6|7)",
-        "expect": [(r"disabled", True)],
+        # IOS `include` regex-e nem minden builden támogatja a (4|5|6|7)
+        # csoportot — a 'disabled' szűrés platformfüggetlen. S1-en 20 port
+        # (Fa0/4-23) lezárása a elvárt, egy-két véletlen sor nem elég.
+        "cmd": "show interfaces status | include disabled",
+        "expect": [(r"(?s)(?:[^\n]*disabled[^\n]*\n){19,}[^\n]*disabled", True)],
         "attack": "7. VLAN hopping (DTP)",
     },
     # ---------- 8. CDP felderítés + Telnet -> HARDENING ---------------------
@@ -224,7 +236,8 @@ CHECKS = [
         "id": "s1-trunk-pruned",
         "device": "S1",
         "cmd": "show interfaces trunk",
-        "expect": [(r"10,20,99", True)],
+        # A nem pruningolt '1,10,20,99' nem elfogadható: pontosan a 10,20,99 lista kell.
+        "expect": [(r"(?m)^\s*Fa0/24\s+(?<![\d,])10,20,99(?![\d,])\s*$", True)],
         "attack": "9. 802.1Q double-tagging",
     },
     # ---------- 10. IP spoofing -> IP SOURCE GUARD --------------------------
@@ -234,7 +247,7 @@ CHECKS = [
         "cmd": "show ip verify source",
         "expect": [
             (r"Interface\s+Filter-type\s+Filter-mode", True),
-            (r"Fa0/(1|3)\s+ip\s+active", True),
+            (r"FastEthernet0/(?:1|3)\s+ip\s+active", True),
         ],
         "attack": "10. IP spoofing",
     },
@@ -242,7 +255,7 @@ CHECKS = [
         "id": "s1-source-binding",
         "device": "S1",
         "cmd": "show ip source binding",
-        "expect": [(r"Fa0/1\s+dhcp\s+snooping", True)],
+        "expect": [(r"dhcp-snooping\s+10\s+FastEthernet0/1", True)],
         "attack": "10. IP spoofing",
     },
     # ---------- 11. LLDP felderítés -----------------------------------------
@@ -250,7 +263,7 @@ CHECKS = [
         "id": "s1-lldp-access-off",
         "device": "S1",
         "cmd": "show lldp interface FastEthernet0/1",
-        "expect": [(r"(Tx|Rx):\s*disabled", True)],
+        "expect": [(r"Tx:\s*disabled", True), (r"Rx:\s*disabled", True)],
         "alt_cmd": "show lldp",
         "alt_expect": [(r"LLDP is not enabled", True)],
         "attack": "11. LLDP felderítés",
@@ -270,6 +283,32 @@ CHECKS = [
         "expect": [(r"ICMP redirects are never sent", True)],
         "attack": "12. ICMP-redirect gateway MITM",
     },
+    {
+        "id": "r1-no-redirects-vlan99",
+        "device": "R1",
+        "cmd": "show ip interface GigabitEthernet0/1.99 | include redirects",
+        "expect": [(r"ICMP redirects are never sent", True)],
+        "attack": "12. ICMP-redirect gateway MITM",
+    },
+    # ---------- 10. IP spoofing -> S2 IPSG (statikus binding PC-W-nek) --------
+    {
+        "id": "s2-ipsg-enabled",
+        "device": "S2",
+        "cmd": "show ip verify source",
+        "expect": [
+            (r"Interface\s+Filter-type\s+Filter-mode", True),
+            (r"FastEthernet0/1\s+ip\s+active", True),
+        ],
+        "attack": "10. IP spoofing",
+    },
+    {
+        "id": "s2-source-binding",
+        "device": "S2",
+        "cmd": "show ip source binding",
+        # A PC-W statikus IP-je statikus bindinggal van engedélyezve a Fa0/1-en.
+        "expect": [(r"172\.16\.20\.10\s+\S+\s+static\s+20\s+FastEthernet0/1", True)],
+        "attack": "10. IP spoofing",
+    },
 ]
 
 # ============================================================================
@@ -277,24 +316,7 @@ CHECKS = [
 # ============================================================================
 
 
-def run_check(conn, check):
-    """Egy ellenőrzés futtatása. Visszatér: (passed, details, output)"""
-    output = ""
-    try:
-        output = conn.send_command(check["cmd"], read_timeout=20)
-    except Exception as e:
-        if check.get("alt_cmd"):
-            try:
-                output = conn.send_command(check["alt_cmd"], read_timeout=20)
-            except Exception:
-                return False, f"parancshiba: {e}", output
-        else:
-            return False, f"parancshiba: {e}", output
-
-    expects = check.get("expect", [])
-    if not output.strip() and check.get("alt_cmd"):
-        expects = check.get("alt_expect", expects)
-
+def _failed_patterns(output: str, expects) -> list:
     failed = []
     for pattern, should_match in expects:
         found = re.search(pattern, output, re.MULTILINE | re.IGNORECASE)
@@ -302,6 +324,38 @@ def run_check(conn, check):
             failed.append(f"HIÁNYZIK: '{pattern}'")
         if not should_match and found:
             failed.append(f"TILTOTT MINTA: '{pattern}'")
+    return failed
+
+
+def run_check(conn, check):
+    """Egy ellenőrzés futtatása. Visszatér: (passed, details, output)
+
+    A tartalék parancs (alt_cmd) nem csak parancshibánál/üres kimenetnél lép
+    működésbe: az IOS gyakran nem támogatott parancsra is ad egy szöveges
+    '% Invalid input detected' kimenetet — ilyenkor a fallback-et kell használni.
+    """
+    output = ""
+    try:
+        output = conn.send_command(check["cmd"], read_timeout=20)
+    except Exception as e:
+        if not check.get("alt_cmd"):
+            return False, f"parancshiba: {e}", output
+        try:
+            output = conn.send_command(check["alt_cmd"], read_timeout=20)
+        except Exception:
+            return False, f"parancshiba: {e}", output
+        failed = _failed_patterns(output, check.get("alt_expect", []))
+        return (not failed), (" | ".join(failed) if failed else "OK (alt)"), output
+
+    failed = _failed_patterns(output, check.get("expect", []))
+    if failed and check.get("alt_cmd"):
+        try:
+            alt_output = conn.send_command(check["alt_cmd"], read_timeout=20)
+            alt_failed = _failed_patterns(alt_output, check.get("alt_expect", []))
+            if not alt_failed:
+                return True, "OK (alt)", alt_output
+        except Exception:
+            pass
 
     return (not failed), (" | ".join(failed) if failed else "OK"), output
 

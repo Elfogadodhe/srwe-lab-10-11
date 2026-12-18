@@ -6,9 +6,9 @@ Futtatás (Windows): emelt PowerShellben
   & .\.venv\Scripts\python.exe attacker\cdp_telnet_recon.py "Ethernet" 10.0.99.1
 """
 import socket, sys
-from scapy.all import sniff, Ether, SNAP
+from scapy.all import Ether, SNAP
 
-from _common import pick_iface, ensure_utf8_stdout, ensure_privileges
+from _common import pick_iface, ensure_utf8_stdout, ensure_privileges, sniff_for
 
 def is_cdp(pkt):
     # CDP: 802.2 LLC/SNAP, Cisco OUI, PID 0x2000 (dst 01:00:0c:cc:cc:cc)
@@ -36,7 +36,7 @@ def main():
     if mgmt_ip:
         telnet_probe(mgmt_ip)
     print(f"[*] CDP-figyelés a(z) {iface}-n (30 mp)...")
-    sniff(iface=iface, lfilter=is_cdp, prn=parse_cdp, store=0, timeout=30)
+    sniff_for(30, iface=iface, lfilter=is_cdp, prn=parse_cdp)
 
 if __name__ == "__main__":
     main()

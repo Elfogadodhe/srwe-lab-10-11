@@ -25,16 +25,35 @@ def _section(doc, marker):
     return doc[start:min(ends) if ends else len(doc)]
 
 
-def _embedded_python(section):
-    match = re.search(r"``` python\n(.*?)\n```", section, re.DOTALL)
-    assert match, "hiányzik a ``` python kódblokk"
+CONFIGS = {
+    "## 15.": "configs/baseline.yml",
+    "## 16.": "configs/mitigations.yml",
+    "## 16/b.": "configs/reset.yml",
+}
+
+
+def _embedded_code(section, language):
+    match = re.search(rf"``` {language}\n(.*?)\n```", section, re.DOTALL)
+    assert match, f"hiányzik a ``` {language} kódblokk"
     return match.group(1)
+
+
+def _embedded_python(section):
+    return _embedded_code(section, "python")
 
 
 def test_embedded_scripts_match_repository(root):
     doc = (root / "docs" / "srwe-labor-konyv.md").read_text(encoding="utf-8")
     for marker, relpath in SCRIPTS.items():
         embedded = _embedded_python(_section(doc, marker))
+        actual = (root / relpath).read_text(encoding="utf-8").rstrip("\n")
+        assert embedded == actual, f"{relpath}: a könyv beágyazott másolata elavult"
+
+
+def test_embedded_configs_match_repository(root):
+    doc = (root / "docs" / "srwe-labor-konyv.md").read_text(encoding="utf-8")
+    for marker, relpath in CONFIGS.items():
+        embedded = _embedded_code(_section(doc, marker), "yaml")
         actual = (root / relpath).read_text(encoding="utf-8").rstrip("\n")
         assert embedded == actual, f"{relpath}: a könyv beágyazott másolata elavult"
 

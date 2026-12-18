@@ -119,3 +119,83 @@ def test_main_unknown_filter_exits(root):
             "--dry-run",
         ])
     assert excinfo.value.code == 1
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("AA:BB:CC:DD:EE:FF", "aabb.ccdd.eeff"),
+    ("aa-bb-cc-dd-ee-ff", "aabb.ccdd.eeff"),
+    ("aabb.ccdd.eeff", "aabb.ccdd.eeff"),
+])
+def test_normalize_mac(value, expected):
+    assert pc.normalize_mac(value) == expected
+
+
+@pytest.mark.parametrize("value", ["aa:bb:cc:dd:ee", "zz:bb:cc:dd:ee:ff", ""])
+def test_normalize_mac_rejects_invalid(value):
+    with pytest.raises(ValueError):
+        pc.normalize_mac(value)
+
+
+def test_pc_w_mac_is_always_asked_and_normalized(inventory, monkeypatch):
+    asked = []
+
+    def fake_input(prompt):
+        asked.append(prompt)
+        return "AA:BB:CC:DD:EE:FF"
+
+    monkeypatch.setattr("builtins.input", fake_input)
+    # Szándékosan rossz inventory-mező: a szkript akkor sem használja.
+    variables = pc.resolve_variables(
+        {**inventory, "pc_w_mac": "11:22:33:44:55:66"}, {"pc_w_mac"},
+        interactive=True,
+    )
+    assert variables["pc_w_mac"] == "aabb.ccdd.eeff"
+    assert len(asked) == 1
+
+
+def test_pc_w_mac_without_tty_fails_clearly(inventory):
+    with pytest.raises(ValueError, match="interaktívan"):
+        pc.resolve_variables(inventory, {"pc_w_mac"}, interactive=False)
+
+
+def test_prepare_tasks_phases_are_ordered(root, baseline, mitigations):
+    tasks = pc.prepare_tasks(root, 12)
+    sections = [section for section, _device, _cfg in tasks]
+    assert sections[0] is None  # reset
+    assert all(section is None for section in sections[:len(baseline) * 2])
+    unique_sections = [s for s in dict.fromkeys(sections) if s]
+    # A 12. fázis védelme (icmp-redirect) már nem előfeltétel, csak maga a fázis.
+    assert unique_sections == [
+        "port-security", "dhcp-snooping", "dai", "stp-guard", "vlan-hop",
+        "hardening", "native-vlan-hardening", "ip-source-guard",
+        "lldp-hardening",
+    ]
+    assert set(pc.PHASE_SECTIONS.values()) == set(mitigations)
+
+
+def test_prepare_phase_1_does_not_need_mac(root):
+    tasks = pc.prepare_tasks(root, 1)
+    assert "pc_w_mac" not in pc.collect_placeholders(tasks)
+
+
+def test_prepare_phase_10_needs_mac(root):
+    tasks = pc.prepare_tasks(root, 10)
+    assert "pc_w_mac" in pc.collect_placeholders(tasks)
+
+
+def test_prepare_rejects_unknown_phase(root):
+    with pytest.raises(ValueError, match="1-12"):
+        pc.prepare_tasks(root, 13)
+
+
+def test_main_prepare_dry_run_without_tty(root, capsys, monkeypatch):
+    class NoTTY:
+        def isatty(self):
+            return False
+
+    monkeypatch.setattr(pc.sys, "stdin", NoTTY())
+    pc.main([str(root / "inventory.yml"), "--prepare", "1", "--dry-run"])
+    out = capsys.readouterr().out
+    assert "FÁZIS ELŐKÉSZÍTÉSE: 1" in out
+    assert "SZEKCIÓ" not in out
+    assert "dry-run" in out

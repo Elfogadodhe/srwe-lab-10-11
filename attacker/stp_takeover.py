@@ -18,10 +18,16 @@ LLC = b"\x42\x42\x03"   # 802.2 LLC: DSAP/SSAP=STP, control=UI
 
 
 def stp_config_bpdu(root_id, bridge_id):
-    return (b"\x00\x00\x00\x00"                     # proto id, verzió, típus, flag-ek
-            + root_id + b"\x00\x00"                 # root id, path cost
-            + bridge_id + b"\x80\x01"               # bridge id, port id
-            + b"\x14\x00\x14\x00\x04\x00\x0a\x00")  # age-ek / forward delay
+    """IEEE 802.1D Config BPDU — 35 bájt: 5 fejléc + 8 + 4 + 8 + 2 + 8."""
+    header = b"\x00\x00"       # protocol identifier
+    header += b"\x00"          # protocol version
+    header += b"\x00"          # BPDU type = config
+    header += b"\x00"          # flags
+    path_cost = b"\x00\x00\x00\x00"  # 4 bájt (nem 2!)
+    timers = b"\x14\x00\x14\x00\x04\x00\x0a\x00"
+    bpdu = header + root_id + path_cost + bridge_id + b"\x80\x01" + timers
+    assert len(bpdu) == 35
+    return bpdu
 
 
 def main():

@@ -15,7 +15,7 @@
 # Az interfesznevek platformfuggok: eth0 / en0 / Ethernet — az attacker
 # szkriptek opcionális argv-ként veszik át, alapértelmezésben maguk választanak.
 
-netmiko>=4.0
+netmiko>=4.0,<5
 pyyaml>=6.0
 scapy>=2.5
 

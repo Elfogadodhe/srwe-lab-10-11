@@ -111,7 +111,9 @@ stp-guard:
 vlan-hop:
   S1:
     global:
-      - no cdp run
+      # CDP-t a 8. fázis (hardening) kapcsold ki, hogy a 8. felderítés fázisonként
+      # resetelt, tiszta baseline-ról még működjön.
+      - lldp run
     interfaces:
       FastEthernet0/1:
         - switchport nonegotiate
@@ -129,7 +131,7 @@ vlan-hop:
         - switchport access vlan 999
   S2:
     global:
-      - no cdp run
+      - lldp run
     interfaces:
       FastEthernet0/1:
         - switchport nonegotiate
@@ -215,11 +217,17 @@ ip-source-guard:
       - show ip verify source
       - show ip source binding
   S2:
+    global:
+      # PC-W statikus IP-je nincs DHCP-bindingban — statikus source binding kell,
+      # különben az ip verify source minden csomagját eldobja.
+      # A MAC-et a push_config.py interaktívan kérdezi be a feltöltéskor.
+      - ip source binding {pc_w_mac} vlan 20 172.16.20.10 interface FastEthernet0/1
     interfaces:
       FastEthernet0/1:
         - ip verify source
     post:
       - show ip verify source
+      - show ip source binding
 
 # ------------------------------------------------------------------
 # 11. LLDP felderítés -> LLDP TILTÁSA USER-PORTOKON

@@ -1,5 +1,7 @@
 """A 12 támadó szkript statikus ellenőrzése (futtatás nélkül)."""
 import ast
+import importlib.util
+import sys
 
 EXPECTED = {
     "mac_flood.py",
@@ -45,7 +47,69 @@ def test_scripts_document_usage(root):
         assert "Futtatás" in source, f"{path.name}: hiányzik a futtatási útmutató"
 
 
+def _attacker_module(root, filename):
+    """Modul betöltése az attacker/ könyvtárból (a `_common` import miatt)."""
+    attacker_dir = root / "attacker"
+    if str(attacker_dir) not in sys.path:
+        sys.path.insert(0, str(attacker_dir))
+    spec = importlib.util.spec_from_file_location(
+        filename.removesuffix(".py"), attacker_dir / filename
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def test_mac_flood_uses_unicast_destination(root):
     source = (root / "attacker" / "mac_flood.py").read_text(encoding="utf-8")
+    common = (root / "attacker" / "_common.py").read_text(encoding="utf-8")
     assert "ff:ff:ff:ff:ff:ff" not in source
-    assert "getmacbyip" in source
+    assert "gateway_mac" in source
+    assert "getmacbyip" in common  # a helper mögött a scapy feloldás
+
+
+def test_lldp_tlv_framing_is_valid(root):
+    mod = _attacker_module(root, "lldp_recon.py")
+    payload = mod.build_fake_lldp("aa:bb:cc:dd:ee:ff")
+    types, i = [], 0
+    while i < len(payload):
+        header = int.from_bytes(payload[i:i + 2], "big")
+        tlv_type, length = (header >> 9) & 0x7F, header & 0x1FF
+        assert i + 2 + length <= len(payload)
+        types.append(tlv_type)
+        i += 2 + length
+    assert types == [1, 2, 3, 0]          # chassis, port, TTL, End-of-LLDPDU
+    assert payload[-2:] == b"\x00\x00"    # 00 00, nem csak egy null bájt
+
+
+def test_stp_config_bpdu_is_35_bytes(root):
+    mod = _attacker_module(root, "stp_takeover.py")
+    bridge_id = b"\x00\x00" + bytes.fromhex("aabbccddeeff")
+    bpdu = mod.stp_config_bpdu(bridge_id, bridge_id)
+    assert len(bpdu) == 35                 # 5 + 8 + 4 + 8 + 2 + 8
+    assert bpdu[3] == 0x00                 # config BPDU, nem RST
+    assert len(bpdu[13:17]) == 4           # path cost = 4 bájt
+
+
+def test_arp_resolution_failure_is_reported(root):
+    for filename in ("arp_spoof.py", "icmp_redirect.py"):
+        source = (root / "attacker" / filename).read_text(encoding="utf-8")
+        assert "if not ans" in source, filename
+        assert "raise ValueError" in source, filename
+        assert "except ValueError" in source, filename
+
+
+def test_icmp_redirect_rejects_unusable_attacker_ip(root):
+    source = (root / "attacker" / "icmp_redirect.py").read_text(encoding="utf-8")
+    assert 'att_ip == "0.0.0.0"' in source
+    assert 'att_ip = ip_of(iface) or "172.16.10.66"' not in source
+
+
+def test_bounded_and_unbounded_sniff_helpers(root):
+    common = (root / "attacker" / "_common.py").read_text(encoding="utf-8")
+    assert "def sniff_for(" in common
+    assert "def sniff_forever(" in common
+    for filename in ("lldp_recon.py", "cdp_telnet_recon.py"):
+        source = (root / "attacker" / filename).read_text(encoding="utf-8")
+        assert "sniff_for(" in source, filename
