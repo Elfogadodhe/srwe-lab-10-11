@@ -3,6 +3,11 @@ r"""Külső tag = a trunk natív VLAN-ja (a trunkon lecsúszik), belső tag = c�
 A második switch a BELSŐ taget értelmezi → a keret bejut a másik VLAN-ba.
 Egyirányú támadás: a válasz nem tud visszajutni.
 
+A külső címke alapértelmezése 10, mert a támadó az S1 Fa0/3-on (access VLAN 10)
+van, és az S1↔S2 trunk (Fa0/24) natív VLAN-ja szintén 10 a sebezhető baseline-ban.
+A klasszikus double-tagginghez ezeknek meg kell egyezniük; a 9. fázis védelme
+a natív VLAN-t 999-re változtatja, ami elrontja a támadást.
+
 Futtatás (Linux/macOS): sudo python attacker/vlan_double_tag.py eth0 172.16.20.10 [outer] [inner]
 Futtatás (Windows): emelt PowerShellben
   & .\.venv\Scripts\python.exe attacker\vlan_double_tag.py "Ethernet" 172.16.20.10 [outer] [inner]
@@ -17,7 +22,7 @@ def main():
     ensure_privileges()
     iface = pick_iface(sys.argv[1] if len(sys.argv) > 1 else None)
     target = sys.argv[2] if len(sys.argv) > 2 else "172.16.20.10"
-    outer = int(sys.argv[3]) if len(sys.argv) > 3 else 1     # trunk natív VLAN-ja
+    outer = int(sys.argv[3]) if len(sys.argv) > 3 else 10    # trunk natív VLAN-ja = a támadó access VLAN-ja
     inner = int(sys.argv[4]) if len(sys.argv) > 4 else 20    # áldozat VLAN-ja
     conf.iface = iface
     att_mac = mac_of(iface)

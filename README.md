@@ -2,7 +2,7 @@
 
 Cisco NetAcad **Switching, Routing and Wireless Essentials (SRWE) v7.0** Modul 10 (LAN Security Concepts) és Modul 11 (Switch Security Configuration) tananyaghoz készült, teljes hallgatói laborcsomag.
 
-A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járja végig a `támadás → megfigyelés → védelem → újratámadás (elhiúsul)` minta szerint. A támadó kliens Python (scapy) szkripteket futtat, a Cisco-konfiguráció YAML-ben van definiálva és netmiko tölti fel az eszközökre. Minden fázis **tiszta baseline-ról** indul (`--prepare N`), így a fázisok nem rontják egymást.
+A labor **12 Layer 2 támadást** és a hozzájuk tartozó Cisco-védelmet járja végig a `támadás → megfigyelés → védelem → újratámadás (elhiúsul)` minta szerint. A támadó kliens Python (scapy) szkripteket futtat, a Cisco-konfiguráció YAML-ben van definiálva és netmiko tölti fel az eszközökre. Minden fázis **tiszta baseline-ról** indul (`--prepare N`), így a fázisok nem rontják egymást. Az `N ≥ 10` előkészítésnél a szkript interaktívan bekéri a PC-W NIC MAC-címét a statikus IPSG-bindinghoz — ezért ezt a parancsot terminálban (TTY-ben) futtasd; nem-TTYben egyértelmű hibát ad.
 
 ## Repó-struktúra
 

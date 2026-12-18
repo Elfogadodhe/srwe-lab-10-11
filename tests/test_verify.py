@@ -53,11 +53,23 @@ SAMPLE_OUTPUTS = {
     "s1-dhcp-trust-ports": (
         "Interface        Trusted    Rate limit (pps)\n"
         "---------        -------    ----------------\n"
+        "FastEthernet0/1  no         unlimited\n"
         "FastEthernet0/3  no         5\n"
         "FastEthernet0/24 yes        unlimited\n"
         "GigabitEthernet0/1 yes       unlimited\n"
     ),
     "s1-dhcp-rate-limit": "FastEthernet0/3  no  5\n",
+    "s1-ipsg-enabled": (
+        "Interface  Filter-type  Filter-mode  IP-address  Mac-address  Vlan\n"
+        "---------  -----------  -----------  ----------  -----------  ----\n"
+        "Fa0/1      ip           active       172.16.10.11             10\n"
+        "Fa0/3      ip           active       172.16.10.66             10\n"
+    ),
+    "s2-ipsg-enabled": (
+        "Interface  Filter-type  Filter-mode  IP-address  Mac-address  Vlan\n"
+        "---------  -----------  -----------  ----------  -----------  ----\n"
+        "Fa0/1      ip           active       172.16.20.10             20\n"
+    ),
     "s1-dai-vlan10": (
         " Vlan     Configuration    Operation   ACL Match\n"
         " ----     -------------    ---------   ---------\n"
@@ -88,10 +100,31 @@ def test_regexes_reject_wrong_values():
         "GigabitEthernet0/1 no unlimited\n",
         by_id["s1-dhcp-trust-ports"]["expect"],
     )
+    # a támadó port nem lehet trusted még akkor sem, ha minden más rendben van
+    trusted_attacker_port = (
+        "FastEthernet0/1 no unlimited\n"
+        "FastEthernet0/3 yes 5\n"
+        "FastEthernet0/24 yes unlimited\n"
+        "GigabitEthernet0/1 yes unlimited\n"
+    )
+    assert verify._failed_patterns(
+        trusted_attacker_port, by_id["s1-dhcp-trust-ports"]["expect"],
+    )
+    assert verify._failed_patterns(
+        trusted_attacker_port, by_id["s1-dhcp-rate-limit"]["expect"],
+    )
     # rate limit 'unlimited' nem elfogadható
     assert verify._failed_patterns(
         "FastEthernet0/3 no unlimited\n",
         by_id["s1-dhcp-rate-limit"]["expect"],
+    )
+    # részleges IPSG (csak az egyik port) nem elfogadható
+    partial_ipsg = (
+        "Interface  Filter-type  Filter-mode\n"
+        "Fa0/3      ip           active\n"
+    )
+    assert verify._failed_patterns(
+        partial_ipsg, by_id["s1-ipsg-enabled"]["expect"],
     )
     # nem pruningolt natív VLAN-lista nem elfogadható
     assert verify._failed_patterns(

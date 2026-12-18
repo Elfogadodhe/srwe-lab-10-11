@@ -1,6 +1,6 @@
 # AGENTS.md — AI-instrukció: SRWE M10–11 Laborfeladat Automatizált Előállítása
 
-*Dokumentum-verzió: v3.9 | Utolsó frissítés: 2026-12-18*
+*Dokumentum-verzió: v3.10 | Utolsó frissítés: 2026-12-18*
 
 ## RÉSZ 0 — KIEGÉSZÍTŐ TÁMADÁSI JAVASLATOK (bővítési roadmap)
 
@@ -252,13 +252,15 @@ srwe-lab/
 
 ---
 
-*Dokumentum-verzió: v3.9 | Utolsó frissítés: 2026-12-18*
+*Dokumentum-verzió: v3.10 | Utolsó frissítés: 2026-12-18*
 
 ---
 
 ## VÁLTOZÁSNAPLÓ
 
 > Munkamenetre vonatkozó változásnapló. Minden módosítás timestamp-pel (ÉÉÉÉ-HH-NN).
+
+> - **2026-12-18 (v3.10):** **Második teljes repó-audit — 12 hiba javítva.** (1-2) `stp_takeover.py`: a rogue BPDU most 802.3/LLC keret (`Dot3/LLC/Raw`, hosszmező `0x0026`, nem EtherType `0x9000`), Message Age pedig 0 (nem 20) — a Cisco STP így nem utasítja el. (3) A megbízhatatlan `brctl`-alapú „alternatíva” törölve a szkriptből és a dokumentumokból (port nélküli bridge nem küld BPDU-t). (4-6) `vlan_double_tag.py`: a külső címke alapértelmezése 10, és a baseline/reset az S1↔S2 Fa0/24 trunkon natív VLAN 10-et állít be — a double-tagginghez a belépési access VLAN és a trunk natív VLAN-ja most megegyezik; a 9. fázis védelme továbbra is 999-re vált. (7-10) `verify.py`: a DHCP trust/rate-limit ellenőrzések most kifejezetten megkövetelik, hogy a támadó Fa0/3 untrusted és rate-limited legyen; az IPSG mindkét S1-portot megköveteli; a `show ip verify source` regexei a rövid `Fa0/x` alakot is elfogadják. (11-12) Dokumentáció: 10 védelmi szekció, aktuális v3.10 verzió, README TTY/MAC-prompt megjegyzés. Tesztek bővítve, a könyv beágyazott másolatai újraszinkronizálva. Instrukció v3.10-ra frissítve.
 
 > - **2026-12-18 (v3.9):** **Teljes repó-audit — 7 hiba javítva.** (1) `icmp_redirect.py`: a redirect alapértelmezett célja `8.8.8.8/32` (korábban `0.0.0.0/0`, ami nem egyezett a dokumentált `ip route get 8.8.8.8` megfigyeléssel). (2) `dhcp_starve.py`: véletlen 6 bájtos `chaddr` minden DISCOVER-hez (a BOOTP első 6 bájtja a kliens-azonosító; a L2 forrás-MAC változatlan marad a port-security miatt). (3) `cdp_telnet_recon.py`: a nyitott Telnet-portot a banner késése ellenére is nyitottként jelzi. (4) `lldp_recon.py`: a `--inject` flag nem kerül interfész-névként feldolgozásra. (5) `configs/reset.yml`: a 8. fázis `service password-encryption`, console `login`/`password` és `ip ssh version 2` állapotát is visszaállítja — a reset+baseline determinisztikus. (6-7) Deploy-checklist és hallgatói lap pontosítása. Tesztek 82-re bővülve, a könyv beágyazott másolatai újraszinkronizálva. Instrukció v3.9-ra frissítve.
 

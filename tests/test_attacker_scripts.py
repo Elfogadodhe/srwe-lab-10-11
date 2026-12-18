@@ -88,8 +88,33 @@ def test_stp_config_bpdu_is_35_bytes(root):
     bridge_id = b"\x00\x00" + bytes.fromhex("aabbccddeeff")
     bpdu = mod.stp_config_bpdu(bridge_id, bridge_id)
     assert len(bpdu) == 35                 # 5 + 8 + 4 + 8 + 2 + 8
+    assert bpdu[5:13] == bridge_id          # root bridge ID (4 bájt fejléc után)
+    assert bpdu[17:25] == bridge_id         # sender bridge ID (4 bájt path cost után)
+    assert bpdu[27:29] == b"\x00\x00"      # Message Age = 0 (root generalta BPDU)
     assert bpdu[3] == 0x00                 # config BPDU, nem RST
     assert len(bpdu[13:17]) == 4           # path cost = 4 bájt
+
+
+def test_stp_bpdu_uses_8023_length_not_ethertype(root):
+    from scapy.all import Dot3, LLC, Raw
+    mod = _attacker_module(root, "stp_takeover.py")
+    bid = b"\x00\x00" + bytes.fromhex("aabbccddeeff")
+    frame = (Dot3(dst="01:80:c2:00:00:00", src="aa:bb:cc:dd:ee:ff") /
+             LLC(dsap=0x42, ssap=0x42, ctrl=3) / Raw(mod.stp_config_bpdu(bid, bid)))
+    assert bytes(frame)[12:14] == b"\x00\x26"   # 38 bájt hossz, nem 0x9000 EtherType
+    source = (root / "attacker" / "stp_takeover.py").read_text(encoding="utf-8")
+    assert "Raw(stp_config_bpdu(" in source
+    assert "Ether(dst=\"01:80:c2" not in source
+    assert "brctl addbr" not in source
+
+
+def test_double_tag_outer_matches_attacker_ingress_vlan(root):
+    source = (root / "attacker" / "vlan_double_tag.py").read_text(encoding="utf-8")
+    assert "else 10    # trunk natív VLAN-ja" in source
+    baseline = (root / "configs" / "baseline.yml").read_text(encoding="utf-8")
+    reset = (root / "configs" / "reset.yml").read_text(encoding="utf-8")
+    assert "switchport trunk native vlan 10" in baseline
+    assert "switchport trunk native vlan 10" in reset
 
 
 def test_arp_resolution_failure_is_reported(root):

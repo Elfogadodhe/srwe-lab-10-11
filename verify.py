@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """verify.py — Automatizált védelem-ellenőrző a SRWE 10–11 laborhoz.
 
-30 ellenőrzés mind a 12 támadás ellen. A szkript csak leellenőrzi, hogy minden védelmi beállítás a helyén van-e,
+Összesen 30 ellenőrzés a 12 fázis védelmeire. A szkript csak leellenőrzi, hogy minden védelmi beállítás a helyén van-e,
 és felsorolja, melyik ellenőrzés ment át (Pipa) és melyik nem (Hiba).
 
 Használat:
@@ -101,15 +101,19 @@ CHECKS = [
         "cmd": "show ip dhcp snooping",
         # A Trusted oszlop értéke 'yes'/'no', a interfésznév teljes alakban szerepel.
         "expect": [(r"GigabitEthernet0/1\s+yes", True),
-                   (r"FastEthernet0/24\s+yes", True)],
+                   (r"FastEthernet0/24\s+yes", True),
+                   # Az access portok NEM lehetnek trusted — különben a rogue DHCP
+                   # szerver átmegy a csoportosított ellenőrzésen (4. fázis).
+                   (r"FastEthernet0/1\s+no", True),
+                   (r"FastEthernet0/3\s+no", True)],
         "attack": "4. DHCP spoofing",
     },
     {
         "id": "s1-dhcp-rate-limit",
         "device": "S1",
         "cmd": "show ip dhcp snooping",
-        # rate limit: számérték kell, 'unlimited' nem elfogadható
-        "expect": [(r"FastEthernet0/3\s+(?:yes|no)\s+\d+", True)],
+        # rate limit: számérték kell, 'unlimited' és trusted port nem elfogadható
+        "expect": [(r"FastEthernet0/3\s+no\s+\d+", True)],
         "attack": "3. DHCP starvation",
     },
     {
@@ -247,7 +251,10 @@ CHECKS = [
         "cmd": "show ip verify source",
         "expect": [
             (r"Interface\s+Filter-type\s+Filter-mode", True),
-            (r"FastEthernet0/(?:1|3)\s+ip\s+active", True),
+            # Az IOS a show ip verify source-ban gyakran rövidít (Fa0/1).
+            # Mindkét védett portnak aktívnak kell lennie — egyik sem hiányozhat.
+            (r"(?:FastEthernet|Fa)0/1\s+ip\s+active", True),
+            (r"(?:FastEthernet|Fa)0/3\s+ip\s+active", True),
         ],
         "attack": "10. IP spoofing",
     },
@@ -297,7 +304,7 @@ CHECKS = [
         "cmd": "show ip verify source",
         "expect": [
             (r"Interface\s+Filter-type\s+Filter-mode", True),
-            (r"FastEthernet0/1\s+ip\s+active", True),
+            (r"(?:FastEthernet|Fa)0/1\s+ip\s+active", True),
         ],
         "attack": "10. IP spoofing",
     },

@@ -270,8 +270,7 @@ _________________________________________________________________________
 
 ## Fázis 6 – STP manipuláció
 
-**Támadás:** `sudo python attacker/stp_takeover.py <IFACE>`
-(**Csak Linux, opcionális alternatíva:** `sudo brctl addbr br0 && sudo brctl setbridgeprio br0 0 && sudo ip link set br0 up`. macOS-en/Windowson maradj a scapy-s BPDU-nál.)
+**Támadás:** `sudo python attacker/stp_takeover.py <IFACE>` (a BPDU 802.3/LLC keretként megy ki; a scapy-s módszer Linuxon, macOS-en és Windowson is használható).
 
 **Megfigyelés (S1):** `show spanning-tree root`
 

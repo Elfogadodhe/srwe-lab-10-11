@@ -255,6 +255,6 @@ Ha hibát találsz a dokumentumban, vagy fejlesztést javasolsz:
 
 - **GitHub Issues** (ha a labor repo-ban van)
 - **Email**: [oktatas@intezetet.hu](mailto:oktatas@intezetet.hu)
-- **Verziókezelés**: Ez a dokumentum `v2.0 FINAL` — a változtatási napló a GitHub commit message-ekben
+- **Verziókezelés**: A laborcsomag jelenlegi verziója `v3.10` (lásd `AGENTS.md`) — a változtatási napló ott és a GitHub commit message-ekben található
 
 
