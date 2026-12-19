@@ -44,7 +44,7 @@ CHECKS = [
         "device": "S1",
         "cmd": "show port-security",
         "expect": [
-            (r"SecurePort\s+MaxSecureAddr\s+CurrentAddr", True),
+            (r"Secure\s+Port\s+MaxSecureAddr\s+CurrentAddr", True),
             (r"Fa0/1", True),
             (r"Fa0/3", True),
         ],
@@ -79,7 +79,7 @@ CHECKS = [
         "device": "S2",
         "cmd": "show port-security",
         "expect": [
-            (r"SecurePort\s+MaxSecureAddr\s+CurrentAddr", True),
+            (r"Secure\s+Port\s+MaxSecureAddr\s+CurrentAddr", True),
             (r"Fa0/1", True),
         ],
         "attack": "1-2. MAC flooding / MAC spoofing",
@@ -137,16 +137,16 @@ CHECKS = [
     {
         "id": "s1-dai-trust",
         "device": "S1",
-        "cmd": "show ip arp inspection",
-        "expect": [(r"FastEthernet0/24\s+Trust", True),
-                   (r"GigabitEthernet0/1\s+Trust", True)],
+        "cmd": "show ip arp inspection interfaces",
+        "expect": [(r"(?:FastEthernet|Fa)0/24\s+Trusted", True),
+                   (r"(?:GigabitEthernet|Gi)0/1\s+Trusted", True)],
         "attack": "5. ARP poisoning",
     },
     {
         "id": "s1-dai-statistics",
         "device": "S1",
         "cmd": "show ip arp inspection statistics vlan 10",
-        "expect": [(r"Packets Received", True), (r"Dropped", True)],
+        "expect": [(r"Vlan\s+Forwarded\s+Dropped", True), (r"Dropped", True)],
         "attack": "5. ARP poisoning",
     },
     # ---------- 6. STP manipuláció -> BPDU/ROOT GUARD ----------------------
@@ -270,7 +270,8 @@ CHECKS = [
         "id": "s1-lldp-access-off",
         "device": "S1",
         "cmd": "show lldp interface FastEthernet0/1",
-        "expect": [(r"Tx:\s*disabled", True), (r"Rx:\s*disabled", True)],
+        "expect": [(r"Tx\s+State:\s*disabled", True),
+                   (r"Rx\s+State:\s*disabled", True)],
         "alt_cmd": "show lldp",
         "alt_expect": [(r"LLDP is not enabled", True)],
         "attack": "11. LLDP felderítés",

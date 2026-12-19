@@ -7,6 +7,8 @@ Futtatás (Windows): emelt PowerShellben
 """
 import socket, sys
 from scapy.all import Ether, SNAP
+from scapy.contrib.cdp import (CDPMsgDeviceID, CDPMsgPlatform,
+                               CDPMsgPortID, CDPMsgSoftwareVersion)
 
 from _common import pick_iface, ensure_utf8_stdout, ensure_privileges, sniff_for
 
@@ -14,10 +16,23 @@ def is_cdp(pkt):
     # CDP: 802.2 LLC/SNAP, Cisco OUI, PID 0x2000 (dst 01:00:0c:cc:cc:cc)
     return pkt.haslayer(SNAP) and pkt[SNAP].code == 0x2000
 
+def _text(value):
+    """CDP ASCII-TLV-k szöveges megjelenítése."""
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+
+
 def parse_cdp(pkt):
     eth = pkt[Ether]
     print(f"[+] CDP-keret: {eth.src} -> {eth.dst}, {len(pkt)} bájt")
-    print(pkt.summary())
+    for label, layer, field in (
+        ("Eszköz", CDPMsgDeviceID, "val"),
+        ("Platform", CDPMsgPlatform, "val"),
+        ("IOS verzió", CDPMsgSoftwareVersion, "val"),
+        ("Port", CDPMsgPortID, "iface"),
+    ):
+        tlv = pkt.getlayer(layer)
+        if tlv is not None:
+            print(f"    {label}: {_text(getattr(tlv, field))}")
 
 def telnet_probe(ip):
     print(f"[*] Telnet-próba: {ip}:23 ...")

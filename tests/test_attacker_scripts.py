@@ -181,3 +181,52 @@ def test_lldp_ignores_flag_when_choosing_interface(root):
     mod = _attacker_module(root, "lldp_recon.py")
     assert mod.iface_arg(["--inject"]) is None
     assert mod.iface_arg(["eth0", "--inject"]) == "eth0"
+
+
+def test_cdp_recon_decodes_platform_port_and_ios(root, capsys):
+    from scapy.all import Ether, LLC, SNAP
+    from scapy.contrib.cdp import (CDPMsgDeviceID, CDPMsgPlatform,
+                                   CDPMsgPortID, CDPMsgSoftwareVersion,
+                                   CDPv2_HDR)
+
+    mod = _attacker_module(root, "cdp_telnet_recon.py")
+    frame = (Ether(dst="01:00:0c:cc:cc:cc", src="aa:bb:cc:dd:ee:ff") /
+             LLC(dsap=0xaa, ssap=0xaa, ctrl=3) /
+             SNAP(OUI=0x00000c, code=0x2000) /
+             CDPv2_HDR(vers=2, ttl=180) /
+             CDPMsgDeviceID(val=b"S1") /
+             CDPMsgPlatform(val=b"cisco WS-C2960-24TT-L") /
+             CDPMsgSoftwareVersion(val=b"Cisco IOS Software, C2960 Software...") /
+             CDPMsgPortID(iface=b"FastEthernet0/1"))
+    mod.parse_cdp(Ether(bytes(frame)))
+    out = capsys.readouterr().out
+    assert "Eszköz: S1" in out
+    assert "Platform: cisco WS-C2960-24TT-L" in out
+    assert "IOS verzió: Cisco IOS Software" in out
+    assert "Port: FastEthernet0/1" in out
+
+
+def test_lldp_recon_decodes_name_port_caps_and_mgmt_ip(root, capsys):
+    from scapy.all import Ether
+    from scapy.contrib.lldp import (LLDPDU, LLDPDUChassisID, LLDPDUEndOfLLDPDU,
+                                    LLDPDUManagementAddress, LLDPDUPortID,
+                                    LLDPDUSystemCapabilities, LLDPDUSystemName,
+                                    LLDPDUTimeToLive)
+
+    mod = _attacker_module(root, "lldp_recon.py")
+    frame = (Ether(dst="01:80:c2:00:00:0e", src="aa:bb:cc:dd:ee:ff", type=0x88cc) /
+             LLDPDU() /
+             LLDPDUChassisID(subtype=4, id=b"\xaa\xbb\xcc\xdd\xee\xff") /
+             LLDPDUPortID(subtype=3, id=b"Fa0/1") /
+             LLDPDUTimeToLive(ttl=120) /
+             LLDPDUSystemName(system_name=b"S1") /
+             LLDPDUSystemCapabilities(router_enabled=1, mac_bridge_enabled=1) /
+             LLDPDUManagementAddress(management_address_subtype=1,
+                                     management_address=b"\x0a\x00\x00\x01") /
+             LLDPDUEndOfLLDPDU())
+    mod.show_lldp(Ether(bytes(frame)))
+    out = capsys.readouterr().out
+    assert "Rendszernév: S1" in out
+    assert "Port: Fa0/1" in out
+    assert "router_enabled" in out and "mac_bridge_enabled" in out
+    assert "Menedzsment-IP: 10.0.0.1" in out

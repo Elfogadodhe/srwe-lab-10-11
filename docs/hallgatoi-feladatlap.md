@@ -241,7 +241,7 @@ _________________________________________________________________________
 
 ## Fázis 5 – ARP poisoning (kétirányú MITM)
 
-**Támadás:** `sudo python attacker/arp_spoof.py <IFACE> 172.16.10.20 172.16.10.1`
+**Támadás:** `sudo python attacker/arp_spoof.py <IFACE> <PC-V-IP> 172.16.10.1` (a PC-V IP-jét Linuxon `ip addr show`, Windowson `ipconfig` alapján olvasd le — DHCP miatt nem garantáltan `.20`)
 
 **Megfigyelés (PC-V):** `arp -a | grep 172.16.10.1` (Linux/macOS) vagy `arp -a | findstr 172.16.10.1` (Windows CMD) / `Get-NetNeighbor -IPAddress 172.16.10.1` (PowerShell)
 
@@ -471,7 +471,7 @@ _________________________________________________________________________
 _________________________________________________________________________
 ```
 
-**Támadás:** `sudo python attacker/icmp_redirect.py <IFACE> 172.16.10.20 172.16.10.1`
+**Támadás:** `sudo python attacker/icmp_redirect.py <IFACE> <PC-V-IP> 172.16.10.1` (a PC-V IP-jét Linuxon `ip addr show`, Windowson `ipconfig` alapján olvasd le — DHCP miatt nem garantáltan `.20`)
 
 **Megfigyelés (PC-V):** Linux `ip route get 8.8.8.8`, macOS `netstat -rn`, Windows `route print` — Települt-e a támadón át vezető route? _____
 

@@ -1,6 +1,6 @@
 # AGENTS.md — AI-instrukció: SRWE M10–11 Laborfeladat Automatizált Előállítása
 
-*Dokumentum-verzió: v3.10 | Utolsó frissítés: 2026-12-18*
+*Dokumentum-verzió: v3.11 | Utolsó frissítés: 2026-12-19*
 
 ## RÉSZ 0 — KIEGÉSZÍTŐ TÁMADÁSI JAVASLATOK (bővítési roadmap)
 
@@ -252,13 +252,15 @@ srwe-lab/
 
 ---
 
-*Dokumentum-verzió: v3.10 | Utolsó frissítés: 2026-12-18*
+*Dokumentum-verzió: v3.11 | Utolsó frissítés: 2026-12-19*
 
 ---
 
 ## VÁLTOZÁSNAPLÓ
 
 > Munkamenetre vonatkozó változásnapló. Minden módosítás timestamp-pel (ÉÉÉÉ-HH-NN).
+
+> - **2026-12-19 (v3.11):** **Harmadik teljes repó-audit — 9 hiba javítva.** (1-4) `verify.py`: a port-security fejléce `Secure Port` (két szó), a DAI trust state a `show ip arp inspection interfaces` kimenetéből, a DAI statisztika `Vlan Forwarded Dropped` fejléccel, az LLDP pedig `Tx/Rx State:` sorokból ellenőrzendő; mindegyikhez valós IOS-minta került a `tests/test_verify.py`-be. (5) `cdp_telnet_recon.py`: `scapy.contrib.cdp` import és TLV-dekódolás (eszköz, platform, IOS-verzió, port) — a docstring által ígért adatok most tényleg megjelennek. (6) `lldp_recon.py`: `scapy.contrib.lldp` import és TLV-dekódolás (rendszernév, port, képességek, menedzsment-IP). (7) A 7. fázis szövege nem állítja többé, hogy a statikus access port trunkká egyeztethető — a DTP jelenlése csak az egyeztetés engedélyezettségét jelzi. (8) Az 5. és 12. fázis PC-V-címére `<PC-V-IP>` placeholder került DHCP-s magyarázattal (a pool nem garantál `.20`-t). (9) LLDP TLV-docstring: 9 bites hosszmező. Tesztek 86-ra bővülve, a könyv beágyazott másolatai újraszinkronizálva. Instrukció v3.11-re frissítve.
 
 > - **2026-12-18 (v3.10):** **Második teljes repó-audit — 12 hiba javítva.** (1-2) `stp_takeover.py`: a rogue BPDU most 802.3/LLC keret (`Dot3/LLC/Raw`, hosszmező `0x0026`, nem EtherType `0x9000`), Message Age pedig 0 (nem 20) — a Cisco STP így nem utasítja el. (3) A megbízhatatlan `brctl`-alapú „alternatíva” törölve a szkriptből és a dokumentumokból (port nélküli bridge nem küld BPDU-t). (4-6) `vlan_double_tag.py`: a külső címke alapértelmezése 10, és a baseline/reset az S1↔S2 Fa0/24 trunkon natív VLAN 10-et állít be — a double-tagginghez a belépési access VLAN és a trunk natív VLAN-ja most megegyezik; a 9. fázis védelme továbbra is 999-re vált. (7-10) `verify.py`: a DHCP trust/rate-limit ellenőrzések most kifejezetten megkövetelik, hogy a támadó Fa0/3 untrusted és rate-limited legyen; az IPSG mindkét S1-portot megköveteli; a `show ip verify source` regexei a rövid `Fa0/x` alakot is elfogadják. (11-12) Dokumentáció: 10 védelmi szekció, aktuális v3.10 verzió, README TTY/MAC-prompt megjegyzés. Tesztek bővítve, a könyv beágyazott másolatai újraszinkronizálva. Instrukció v3.10-ra frissítve.
 

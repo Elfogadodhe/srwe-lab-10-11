@@ -660,7 +660,7 @@ dai:
       FastEthernet0/3:
         - ip arp inspection limit rate 15
     post:
-      - show ip arp inspection
+      - show ip arp inspection interfaces
       - show ip arp inspection statistics vlan 10
   S2:
     global:
@@ -669,7 +669,7 @@ dai:
       FastEthernet0/24:
         - ip arp inspection trust
     post:
-      - show ip arp inspection
+      - show ip arp inspection interfaces
 
 # ------------------------------------------------------------------
 # 6. STP manipuláció -> BPDU GUARD + ROOT GUARD
@@ -1665,9 +1665,12 @@ Mire használod: az áldozat és a gateway felé is a saját MAC-címét hazudja
 r"""Kétirányú ARP poisoning: az áldozat és a gateway felé is azt hazudjuk,
 hogy a másik MAC-címe a miénk. Így a kétirányú forgalom rajtunk át megy (MITM).
 
-Futtatás (Linux/macOS): sudo python arp_spoof.py eth0 172.16.10.20 172.16.10.1
+Futtatás (Linux/macOS): sudo python arp_spoof.py eth0 <PC-V-IP> 172.16.10.1
 Futtatás (Windows): emelt PowerShellben
-  & .\.venv\Scripts\python.exe attacker\arp_spoof.py "Ethernet" 172.16.10.20 172.16.10.1
+  & .\.venv\Scripts\python.exe attacker\arp_spoof.py "Ethernet" <PC-V-IP> 172.16.10.1
+
+A <PC-V-IP> értékét a PC-V-n olvasd le (Linux: ip addr show, Windows: ipconfig);
+a DHCP-pool miatt a PC-V címe nem garantáltan .20.
 """
 import sys, time
 from scapy.all import ARP, send, arping, conf
@@ -1782,11 +1785,12 @@ if __name__ == "__main__":
 
 ### 19.7 `vlan_hop_recon.py` — DTP/VLAN hopping felderítés (7. fázis)
 
-Mire használod: DTP- és 802.1Q-kereteket figyel; ha lát DTP-t, a port trunkolható.
+Mire használod: DTP- és 802.1Q-kereteket figyel; a DTP jelenlése azt jelenti, hogy az egyeztetés be van kapcsolva, de a statikus access portból nem lesz trunk.
 
 ``` python
 #!/usr/bin/env python3
-r"""DTP-keretek figyelése: ha a port 'dynamic' módban van, trunkolható.
+r"""DTP-keretek figyelése: a DTP jelenléte azt jelenti, hogy az egyeztetés be van kapcsolva.
+A baseline Fa0/3 'static access' módja miatt DTP-t küldhet, de trunkká nem egyeztethető.
 
 Futtatás (Linux/macOS): sudo python attacker/vlan_hop_recon.py eth0
 Futtatás (Windows): emelt PowerShellben
@@ -1802,7 +1806,8 @@ from _common import pick_iface, sniff_forever, ensure_utf8_stdout, ensure_privil
 def show(pkt):
     # DTP: 802.2 LLC/SNAP, Cisco OUI, PID 0x2004 (dst 01:00:0c:cc:cc:cc)
     if pkt.haslayer(SNAP) and pkt[SNAP].code == 0x2004:
-        print("[!] DTP-keret látva — a port valószínűleg dynamic módban van!")
+        print("[!] DTP-keret látva — a DTP egyeztetés be van kapcsolva "
+              "(a port jelenleg static access, ezért nem trunkolható)!")
         print(pkt.summary())
     elif pkt.haslayer(Dot1Q) or (Ether in pkt and pkt[Ether].type == 0x8100):
         print("[!] Tagged 802.1Q-forgalom érkezik az access porton:")
@@ -1834,6 +1839,8 @@ Futtatás (Windows): emelt PowerShellben
 """
 import socket, sys
 from scapy.all import Ether, SNAP
+from scapy.contrib.cdp import (CDPMsgDeviceID, CDPMsgPlatform,
+                               CDPMsgPortID, CDPMsgSoftwareVersion)
 
 from _common import pick_iface, ensure_utf8_stdout, ensure_privileges, sniff_for
 
@@ -1841,10 +1848,23 @@ def is_cdp(pkt):
     # CDP: 802.2 LLC/SNAP, Cisco OUI, PID 0x2000 (dst 01:00:0c:cc:cc:cc)
     return pkt.haslayer(SNAP) and pkt[SNAP].code == 0x2000
 
+def _text(value):
+    """CDP ASCII-TLV-k szöveges megjelenítése."""
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
+
+
 def parse_cdp(pkt):
     eth = pkt[Ether]
     print(f"[+] CDP-keret: {eth.src} -> {eth.dst}, {len(pkt)} bájt")
-    print(pkt.summary())
+    for label, layer, field in (
+        ("Eszköz", CDPMsgDeviceID, "val"),
+        ("Platform", CDPMsgPlatform, "val"),
+        ("IOS verzió", CDPMsgSoftwareVersion, "val"),
+        ("Port", CDPMsgPortID, "iface"),
+    ):
+        tlv = pkt.getlayer(layer)
+        if tlv is not None:
+            print(f"    {label}: {_text(getattr(tlv, field))}")
 
 def telnet_probe(ip):
     print(f"[*] Telnet-próba: {ip}:23 ...")
@@ -1981,6 +2001,8 @@ Futtatás (Windows): emelt PowerShellben
 """
 import sys
 from scapy.all import Ether, sendp, conf
+from scapy.contrib.lldp import (LLDPDUManagementAddress, LLDPDUPortID,
+                                LLDPDUSystemCapabilities, LLDPDUSystemName)
 
 from _common import (pick_iface, mac_of, ensure_utf8_stdout,
                      ensure_privileges, sniff_for)
@@ -1989,7 +2011,7 @@ LLDP_DST, LLDP_ETHTYPE = "01:80:c2:00:00:0e", 0x88CC
 
 
 def tlv(tlv_type, payload):
-    """LLDP TLV fejléc: 7 bit típus + 3 bit hossz, 16 bitben csomagolva."""
+    """LLDP TLV fejléc: 7 bit típus + 9 bit hossz, 16 bitben csomagolva."""
     if len(payload) > 511:
         raise ValueError("Túl hosszú LLDP TLV payload")
     return ((tlv_type << 9) | len(payload)).to_bytes(2, "big") + payload
@@ -2001,8 +2023,41 @@ def build_fake_lldp(our_mac):
     ttl = tlv(3, b"\x00\x78")               # 120 másodperc
     return chassis + port + ttl + tlv(0, b"")  # End-of-LLDPDU: 00 00
 
+def _as_text(value):
+    """LLDP ASCII-TLV-k szöveges megjelenítése (a Scapy néha hex-stringet ad)."""
+    if isinstance(value, str) and ":" in value:
+        try:
+            value = bytes.fromhex(value.replace(":", ""))
+        except ValueError:
+            return value
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "replace").rstrip("\x00")
+    return str(value)
+
+
+def _format_ip(addr):
+    """IPv4 menedzsment-cím szöveges alakja; más típusnál hex/ASCII."""
+    if isinstance(addr, bytes) and len(addr) == 4:
+        return ".".join(str(octet) for octet in addr)
+    return _as_text(addr) or "(nincs)"
+
+
 def show_lldp(pkt):
     print(f"[+] LLDPDU látva: {pkt[Ether].src}, {len(pkt)} bájt")
+    name = pkt.getlayer(LLDPDUSystemName)
+    if name is not None:
+        print(f"    Rendszernév: {_as_text(name.system_name)}")
+    port = pkt.getlayer(LLDPDUPortID)
+    if port is not None:
+        print(f"    Port: {_as_text(port.id)}")
+    caps = pkt.getlayer(LLDPDUSystemCapabilities)
+    if caps is not None:
+        enabled = [field.name for field in caps.fields_desc
+                   if field.name.endswith("_enabled") and getattr(caps, field.name, 0)]
+        print(f"    Képességek: {', '.join(enabled) or 'nincs'}")
+    mgmt = pkt.getlayer(LLDPDUManagementAddress)
+    if mgmt is not None:
+        print(f"    Menedzsment-IP: {_format_ip(mgmt.management_address)}")
     print("    Payload (első 64 bájt):", bytes(pkt)[:64].hex())
 
 
@@ -2421,7 +2476,7 @@ python push_config.py inventory.yml configs/mitigations.yml stp-guard
 sudo python attacker/vlan_hop_recon.py eth0
 ```
 
-**(2) Megfigyelés:** a szkript DTP- és 802.1Q-címkézett forgalmat figyel. Sebezhető (dynamic) porton DTP-keret látható, és a port trunkká egyeztethető lenne; fix access porton DTP/802.1Q nem jelenik meg. Ellenőrzés az eszközön: `show interfaces fa0/3 switchport` (Administrative/Operational Mode, Negotiation of Trunking).\
+**(2) Megfigyelés:** a szkript DTP- és 802.1Q-címkézett forgalmat figyel. A baseline-ban a Fa0/3 `static access` módban van, de a DTP egyeztetés bekapcsolva maradt, ezért DTP-keret látható; a port így nem egyeztethető trunkká. A védelem után (`switchport nonegotiate`) DTP nem jelenik meg. Ellenőrzés az eszközön: `show interfaces fa0/3 switchport` (Administrative/Operational Mode, Negotiation of Trunking).\
 **(3) Védelem** (PC-A):
 
 ``` bash

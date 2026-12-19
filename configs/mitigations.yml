@@ -71,7 +71,7 @@ dai:
       FastEthernet0/3:
         - ip arp inspection limit rate 15
     post:
-      - show ip arp inspection
+      - show ip arp inspection interfaces
       - show ip arp inspection statistics vlan 10
   S2:
     global:
@@ -80,7 +80,7 @@ dai:
       FastEthernet0/24:
         - ip arp inspection trust
     post:
-      - show ip arp inspection
+      - show ip arp inspection interfaces
 
 # ------------------------------------------------------------------
 # 6. STP manipuláció -> BPDU GUARD + ROOT GUARD

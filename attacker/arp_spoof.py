@@ -2,9 +2,12 @@
 r"""Kétirányú ARP poisoning: az áldozat és a gateway felé is azt hazudjuk,
 hogy a másik MAC-címe a miénk. Így a kétirányú forgalom rajtunk át megy (MITM).
 
-Futtatás (Linux/macOS): sudo python arp_spoof.py eth0 172.16.10.20 172.16.10.1
+Futtatás (Linux/macOS): sudo python arp_spoof.py eth0 <PC-V-IP> 172.16.10.1
 Futtatás (Windows): emelt PowerShellben
-  & .\.venv\Scripts\python.exe attacker\arp_spoof.py "Ethernet" 172.16.10.20 172.16.10.1
+  & .\.venv\Scripts\python.exe attacker\arp_spoof.py "Ethernet" <PC-V-IP> 172.16.10.1
+
+A <PC-V-IP> értékét a PC-V-n olvasd le (Linux: ip addr show, Windows: ipconfig);
+a DHCP-pool miatt a PC-V címe nem garantáltan .20.
 """
 import sys, time
 from scapy.all import ARP, send, arping, conf

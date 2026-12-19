@@ -50,6 +50,19 @@ def test_check_count_matches_documentation():
 
 
 SAMPLE_OUTPUTS = {
+    "s1-portsec-status": (
+        "Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action\n"
+        "                (Count)       (Count)       (Count)\n"
+        "---------------------------------------------------------------------------\n"
+        "    Fa0/1        2              0              0               Restrict\n"
+        "    Fa0/3        1              0              0               Shutdown\n"
+    ),
+    "s2-portsec-status": (
+        "Secure Port  MaxSecureAddr  CurrentAddr  SecurityViolation  Security Action\n"
+        "                (Count)       (Count)       (Count)\n"
+        "---------------------------------------------------------------------------\n"
+        "    Fa0/1        2              0              0               Restrict\n"
+    ),
     "s1-dhcp-trust-ports": (
         "Interface        Trusted    Rate limit (pps)\n"
         "---------        -------    ----------------\n"
@@ -74,6 +87,24 @@ SAMPLE_OUTPUTS = {
         " Vlan     Configuration    Operation   ACL Match\n"
         " ----     -------------    ---------   ---------\n"
         "   10     Enabled           Active      Deny\n"
+    ),
+    "s1-dai-trust": (
+        " Interface        Trust State     Rate (pps)    Burst Interval\n"
+        " -------------     -----------     ----------    --------------\n"
+        " FastEthernet0/1   Untrusted               15                 1\n"
+        " FastEthernet0/3   Untrusted               15                 1\n"
+        " Fa0/24            Trusted               None               N/A\n"
+        " Gi0/1             Trusted               None               N/A\n"
+    ),
+    "s1-dai-statistics": (
+        "Vlan      Forwarded        Dropped     DHCP Drops      ACL Drops\n"
+        "----      ---------        -------     ----------      ---------\n"
+        "  10              0              0              0              0\n"
+    ),
+    "s1-lldp-access-off": (
+        "FastEthernet0/1:\n"
+        "   Tx State: Disabled\n"
+        "   Rx State: Disabled\n"
     ),
     "s1-unused-ports-down": "\n".join(
         f"Fa0/{n}  disabled  a-1000  unknown  --" for n in range(4, 24)
@@ -117,6 +148,21 @@ def test_regexes_reject_wrong_values():
     assert verify._failed_patterns(
         "FastEthernet0/3 no unlimited\n",
         by_id["s1-dhcp-rate-limit"]["expect"],
+    )
+    # az IOS fejléce "Secure Port" (két szó) — az egybeírt alak nem elég
+    assert verify._failed_patterns(
+        "SecurePort  MaxSecureAddr  CurrentAddr\nFa0/1\nFa0/3\n",
+        by_id["s1-portsec-status"]["expect"],
+    )
+    # DAI: a trust helyett untrusted nem elfogadható
+    assert verify._failed_patterns(
+        "Fa0/24 Untrusted\nGi0/1 Untrusted\n",
+        by_id["s1-dai-trust"]["expect"],
+    )
+    # LLDP: engedélyezett Tx/Rx nem elfogadható
+    assert verify._failed_patterns(
+        "FastEthernet0/1:\n   Tx State: Enabled\n   Rx State: Enabled\n",
+        by_id["s1-lldp-access-off"]["expect"],
     )
     # részleges IPSG (csak az egyik port) nem elfogadható
     partial_ipsg = (
