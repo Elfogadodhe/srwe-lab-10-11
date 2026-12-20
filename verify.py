@@ -208,7 +208,10 @@ CHECKS = [
         "id": "s1-vty-ssh-only",
         "device": "S1",
         "cmd": "show running-config | section line vty",
-        "expect": [(r"transport input ssh", True), (r"transport input telnet", False)],
+        "expect": [
+            (r"transport input ssh", True),
+            (r"transport input .*telnet", False),
+        ],
         "attack": "8. Telnet / gyenge elérés",
     },
     {

@@ -126,6 +126,20 @@ def test_regexes_match_real_ios_samples():
 
 def test_regexes_reject_wrong_values():
     by_id = {check["id"]: check for check in verify.CHECKS}
+    # VTY: Telnet nem maradhat nyitva még akkor sem, ha SSH engedélyezett
+    for check_id in ("s1-vty-ssh-only", "s2-vty-ssh-only"):
+        assert verify._failed_patterns(
+            "line vty 0 4\n transport input ssh telnet\n login local\n",
+            by_id[check_id]["expect"],
+        )
+        assert verify._failed_patterns(
+            "line vty 0 4\n transport input telnet ssh\n login local\n",
+            by_id[check_id]["expect"],
+        )
+        assert verify._failed_patterns(
+            "line vty 0 4\n transport input ssh\n login local\n",
+            by_id[check_id]["expect"],
+        ) == []
     # trust helyett untrusted
     assert verify._failed_patterns(
         "GigabitEthernet0/1 no unlimited\n",
